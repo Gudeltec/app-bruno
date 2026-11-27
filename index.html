@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+  // Fora do Google (no site), google.script.run não existe: este pedaço faz o mesmo papel,
+  // mandando cada chamada para o Apps Script por POST. Dentro do Google, não faz nada.
+  (function () {
+    if (window.google && google.script && google.script.run) return;
+    var API = 'https://script.google.com/macros/s/AKfycbzXSlSL5nS8myAOtgChKjJTNTtlNEnrx9AatrxRzvvI_1LQ9wRXtNjhRl9Ee24KhHBW/exec';
+    function fazer(ok, falha) {
+      return new Proxy({}, {
+        get: function (_, nome) {
+          if (nome === 'withSuccessHandler') return function (f) { return fazer(f, falha); };
+          if (nome === 'withFailureHandler') return function (f) { return fazer(ok, f); };
+          return function () {
+            var args = Array.prototype.slice.call(arguments);
+            fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: nome, args: args }) })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                if (d.erro) { if (falha) falha(new Error(d.erro)); }
+                else if (ok) ok(d.resultado);
+              })
+              .catch(function () { if (falha) falha(new Error('Sem conexão com o servidor. Tente de novo.')); });
+          };
+        }
+      });
+    }
+    window.google = { script: { run: fazer(null, null) } };
+  })();
+</script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #f2f2f2; color: #1a1a1a; font-size: 18px; }
+  header { background: #1f3a5f; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { margin: 0; font-size: 20px; }
+  header small { opacity: .85; font-size: 14px; }
+  main { padding: 14px; max-width: 520px; margin: 0 auto; }
+  .tela { display: none; }
+  .tela.ativa { display: block; }
+  .aviso { border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font-size: 16px; line-height: 1.35; }
+  .aviso.alerta { background: #fde2e1; border-left: 6px solid #c62828; }
+  .aviso.atencao { background: #fff4c2; border-left: 6px solid #e0a800; }
+  .aviso.info { background: #e3f0ff; border-left: 6px solid #1f6feb; }
+  .botao { display: block; width: 100%; border: 0; border-radius: 12px; padding: 20px 16px; margin: 12px 0; font-size: 20px; font-weight: bold; color: #fff; text-align: left; }
+  .botao span { display: block; font-size: 14px; font-weight: normal; opacity: .9; margin-top: 4px; }
+  .b-entrada { background: #2e7d32; }
+  .b-retirada { background: #c62828; }
+  .b-servico { background: #6a1b9a; }
+  .b-salvar { background: #1f3a5f; text-align: center; }
+  .b-sec { background: #fff; color: #1f3a5f; border: 2px solid #1f3a5f; text-align: center; padding: 14px; font-size: 17px; }
+  label { display: block; font-weight: bold; margin: 16px 0 6px; }
+  input[type=number], input[type=text], input[type=password], select, textarea { width: 100%; font-size: 22px; padding: 12px; border: 2px solid #bbb; border-radius: 10px; background: #fff; }
+  textarea { font-size: 17px; min-height: 60px; }
+  .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .prod { border: 2px solid #bbb; background: #fff; border-radius: 10px; padding: 14px 8px; font-size: 16px; text-align: center; }
+  .prod.sel { border-color: #1f3a5f; background: #dce8f7; font-weight: bold; }
+  .prod.bloq { border-color: #c62828; color: #c62828; }
+  .prod.bloq::after { content: " (bloqueado)"; font-size: 13px; display: block; }
+  .tres { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .tres label { font-size: 14px; margin-top: 8px; }
+  .total { background: #fff; border-radius: 10px; padding: 12px; margin-top: 10px; font-size: 20px; text-align: center; }
+  .total b { font-size: 28px; }
+  .msg { padding: 14px; border-radius: 10px; margin: 12px 0; font-size: 17px; display: none; }
+  .msg.ok { display: block; background: #d7f5dc; border: 2px solid #2e7d32; }
+  .msg.erro { display: block; background: #fde2e1; border: 2px solid #c62828; }
+  .foto-prev { max-width: 100%; border-radius: 10px; margin-top: 8px; display: none; }
+  .tipo-serv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .titulo-form { font-size: 22px; margin: 6px 0 2px; }
+  .ajuda { font-size: 14px; color: #555; margin: 4px 0 0; }
+  .carregando { text-align: center; padding: 30px; color: #555; }
+  .b-devol { background: #00695c; }
+  .codigo { font-size: 26px !important; letter-spacing: 1px; }
+  .contagem { background: #fff; border-radius: 10px; padding: 12px; font-size: 18px; text-align: center; margin-bottom: 8px; }
+  .contagem b { font-size: 24px; }
+  .veio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .veio .prod.sel { background: #00695c; color: #fff; border-color: #00695c; }
+  .veio .prod.flex { border-color: #e65100; color: #e65100; }
+  .veio .prod.flex.sel { background: #e65100; color: #fff; }
+  .leitor { margin-top: 12px; border-radius: 12px; overflow: hidden; }
+  .estado-ultimo { background: #fff; border: 2px solid #00695c; border-radius: 12px; padding: 10px; margin-top: 10px; font-size: 16px; }
+  .estados { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .estados button { border: 2px solid #bbb; background: #fafafa; border-radius: 8px; padding: 12px 4px; font-size: 15px; }
+  .titulo-lista { margin: 20px 0 6px; font-size: 17px; }
+  .lista .item { background: #fff; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+  .lista .item.flex { border-left: 5px solid #e65100; }
+  .lista .item .est-ruim { color: #c62828; font-weight: bold; }
+  .esperado { margin-top: 6px; padding: 8px; border-radius: 8px; font-size: 16px; font-weight: bold; }
+  .esperado.sim { background: #d7f5dc; }
+  .esperado.nao { background: #fff4c2; }
+  .lista .item small.esp { display: block; color: #555; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prep Center</h1>
+  <small id="quemTopo"></small>
+</header>
+<main>
+
+  <!-- Entrar -->
+  <section id="t-entrar" class="tela">
+    <label for="pin">Código de acesso</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <button class="botao b-salvar" onclick="entrar()">Entrar</button>
+    <div id="msgEntrar" class="msg"></div>
+  </section>
+
+  <!-- Início -->
+  <section id="t-inicio" class="tela">
+    <div id="avisos"><div class="carregando">Carregando...</div></div>
+    <button class="botao b-entrada" onclick="abrir('entrada')">Chegou mercadoria do Cafu<span>Caixas que chegaram para o estoque dele</span></button>
+    <button class="botao b-retirada" onclick="abrir('retirada')">Peguei da nossa prateleira para o Cafu<span>Produto da Gudeltec que foi para os pedidos dele</span></button>
+    <button class="botao b-servico" onclick="abrir('servico')">Serviço extra<span>Antecipação ou última hora</span></button>
+    <button class="botao b-devol" id="btDevol" style="display:none" onclick="abrirDevol()">Chegou devolução<span>Bipe o código da etiqueta de cada pacote</span></button>
+    <div id="msgInicio" class="msg"></div>
+    <button class="botao b-sec" onclick="desfazer()">Desfazer o meu último lançamento</button>
+  </section>
+
+  <!-- Formulário -->
+  <section id="t-form" class="tela">
+    <h2 class="titulo-form" id="formTitulo"></h2>
+    <p class="ajuda" id="formAjuda"></p>
+
+    <div id="blocoServico" style="display:none">
+      <label>Tipo do serviço</label>
+      <div class="tipo-serv">
+        <button class="prod" data-serv="Antecipação" onclick="escolherServico(this)">Antecipação</button>
+        <button class="prod" data-serv="Última hora" onclick="escolherServico(this)">Última hora</button>
+      </div>
+    </div>
+
+    <label>Produto</label>
+    <div class="grade" id="gradeProdutos"></div>
+
+    <div id="blocoEntrada" style="display:none">
+      <div class="tres">
+        <div><label for="caixas">Caixas</label><input id="caixas" type="number" inputmode="numeric" min="0" oninput="calcTotal()"></div>
+        <div><label for="porCaixa">Unid. por caixa</label><input id="porCaixa" type="number" inputmode="numeric" min="0" oninput="calcTotal()"></div>
+        <div><label for="soltas">Soltas</label><input id="soltas" type="number" inputmode="numeric" min="0" oninput="calcTotal()"></div>
+      </div>
+      <div class="total">Total: <b id="totalEntrada">0</b> unidades</div>
+    </div>
+
+    <div id="blocoQtd">
+      <label for="qtd">Quantidade (unidades)</label>
+      <input id="qtd" type="number" inputmode="numeric" min="1">
+    </div>
+
+    <div id="blocoCombinado" style="display:none">
+      <label for="combinado">Combinado no grupo em (dia e hora)</label>
+      <input id="combinado" type="text" placeholder="ex.: 27/11 9h">
+    </div>
+
+    <div id="blocoFoto">
+      <label for="foto" id="fotoLabel">Foto</label>
+      <input id="foto" type="file" accept="image/*" capture="environment" onchange="lerFoto(this)">
+      <img id="fotoPrev" class="foto-prev" alt="">
+    </div>
+
+    <label for="obs">Observação (se precisar)</label>
+    <textarea id="obs"></textarea>
+
+    <div id="msgForm" class="msg"></div>
+    <button class="botao b-salvar" id="btSalvar" onclick="salvar()">Salvar</button>
+    <button class="botao b-sec" onclick="voltar()">Voltar</button>
+  </section>
+
+  <!-- Devolução -->
+  <section id="t-devol" class="tela">
+    <h2 class="titulo-form">Chegou devolução</h2>
+    <div class="contagem" id="contagemDevol">Hoje: ...</div>
+
+    <label>Quem está entregando?</label>
+    <div class="veio">
+      <button class="prod sel" data-ent="Correios" onclick="escolherEntregador(this)">Correios</button>
+      <button class="prod" data-ent="Transportadora Shopee" onclick="escolherEntregador(this)">Transp. Shopee</button>
+      <button class="prod" data-ent="Transportadora ML" onclick="escolherEntregador(this)">Transp. Mercado Livre</button>
+      <button class="prod flex" data-ent="Motoboy Flex" onclick="escolherEntregador(this)">Motoboy Flex</button>
+    </div>
+
+    <div id="leitorCamera" class="leitor"></div>
+    <button class="botao b-devol" id="btCamera" onclick="ligarCamera()">Ligar a câmera e bipar</button>
+    <div id="blocoFotoCodigo" style="display:none">
+      <label for="fotoCodigo">A câmera ao vivo não abriu aqui. Tire a foto do código:</label>
+      <input id="fotoCodigo" type="file" accept="image/*" capture="environment" onchange="lerCodigoDaFoto(this)">
+    </div>
+
+    <div id="estadoUltimo" class="estado-ultimo" style="display:none">
+      <div>Último: <b id="estadoCodigo"></b> · <span id="estadoAtual">Lacrado ok</span></div>
+      <div id="esperadoUltimo" class="esperado"></div>
+      <div class="estados">
+        <button onclick="marcarEstado('EST-AMASSADO')">Amassado</button>
+        <button onclick="marcarEstado('EST-ABERTO')">Aberto</button>
+        <button onclick="marcarEstado('EST-VIOLADO')">Violado</button>
+        <button onclick="marcarEstado('EST-MOLHADO')">Molhado</button>
+        <button onclick="marcarEstado('EST-VAZIO')">Vazio</button>
+        <button onclick="marcarEstado('EST-OK')">Lacrado ok</button>
+      </div>
+    </div>
+
+    <div id="msgDevol" class="msg"></div>
+
+    <label for="codigo">Ou digite / use o leitor</label>
+    <input id="codigo" class="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
+           onkeydown="if (event.key === 'Enter') { event.preventDefault(); enfileirarDoCampo(); }">
+    <button class="botao b-sec" onclick="enfileirarDoCampo()">Enviar código digitado</button>
+
+    <label for="obsDevol">Observação para o próximo pacote (se precisar)</label>
+    <input id="obsDevol" type="text" autocomplete="off">
+
+    <h3 class="titulo-lista">Bipados agora</h3>
+    <div id="listaBips" class="lista"></div>
+
+    <button class="botao b-sec" onclick="mostrarSemCodigo()">Pacote sem código</button>
+    <div id="blocoSemCodigo" style="display:none">
+      <label for="fotoSem">Foto do pacote (obrigatória)</label>
+      <input id="fotoSem" type="file" accept="image/*" capture="environment" onchange="lerFotoSem(this)">
+      <img id="fotoSemPrev" class="foto-prev" alt="">
+      <button class="botao b-devol" onclick="salvarSemCodigo()">Salvar pacote sem código</button>
+    </div>
+
+    <button class="botao b-sec" onclick="desfazerDevol()">Desfazer o último bip</button>
+    <button class="botao b-sec" onclick="sairDevol()">Voltar</button>
+  </section>
+
+</main>
+
+<script>
+  var estado = { pin: '', quem: '', produtos: [], tipo: '', produto: null, servico: '', foto: '' };
+
+  function mostrar(id) {
+    document.querySelectorAll('.tela').forEach(function (t) { t.classList.remove('ativa'); });
+    document.getElementById(id).classList.add('ativa');
+    window.scrollTo(0, 0);
+  }
+
+  function msg(id, texto, ok) {
+    var el = document.getElementById(id);
+    el.textContent = texto || '';
+    el.className = 'msg' + (texto ? (ok ? ' ok' : ' erro') : '');
+  }
+
+  function erroTexto(e) { return (e && e.message) ? e.message : String(e); }
+
+  /* ---- entrar ---- */
+  function entrar() {
+    var quem = 'Bruno';
+    var pin = document.getElementById('pin').value.trim();
+    msg('msgEntrar', 'Entrando...', true);
+    google.script.run
+      .withSuccessHandler(function () {
+        estado.pin = pin; estado.quem = quem;
+        localStorage.setItem('pc_pin', pin);
+        localStorage.setItem('pc_quem', quem);
+        iniciar();
+      })
+      .withFailureHandler(function (e) { msg('msgEntrar', erroTexto(e)); })
+      .entrar(pin);
+  }
+
+  function sair() {
+    localStorage.removeItem('pc_pin');
+    localStorage.removeItem('pc_quem');
+    estado.pin = ''; estado.quem = '';
+    document.getElementById('quemTopo').textContent = '';
+    document.getElementById('pin').value = '';
+    mostrar('t-entrar');
+  }
+
+  /* ---- início ---- */
+  function iniciar() {
+    document.getElementById('quemTopo').textContent = estado.quem;
+    msg('msgInicio', '');
+    mostrar('t-inicio');
+    document.getElementById('avisos').innerHTML = '<div class="carregando">Carregando...</div>';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        estado.produtos = r.produtos;
+        document.getElementById('btDevol').style.display = r.devolAtivo ? 'block' : 'none';
+        var html = '';
+        r.avisos.forEach(function (a) { html += '<div class="aviso ' + a.tipo + '">' + esc(a.texto) + '</div>'; });
+        document.getElementById('avisos').innerHTML = html;
+      })
+      .withFailureHandler(function (e) {
+        document.getElementById('avisos').innerHTML = '';
+        msg('msgInicio', erroTexto(e));
+        if (erroTexto(e).indexOf('Código') === 0) sair();
+      })
+      .carregar(estado.pin);
+  }
+
+  function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+
+  /* ---- formulário ---- */
+  var TEXTOS = {
+    entrada: { titulo: 'Chegou mercadoria do Cafu', ajuda: 'Conte as caixas. Foto das caixas é obrigatória.', foto: 'Foto das caixas (obrigatória)' },
+    retirada: { titulo: 'Peguei da nossa prateleira para o Cafu', ajuda: 'Lance só o que você realmente pegou da prateleira da Gudeltec.', foto: '' },
+    servico: { titulo: 'Serviço extra', ajuda: 'Antecipação: ele pediu para embalar antes. Última hora: chegou sem avisar e precisou da Michele.', foto: 'Foto (opcional)' }
+  };
+
+  function abrir(tipo) {
+    estado.tipo = tipo; estado.produto = null; estado.servico = ''; estado.foto = '';
+    msg('msgForm', '');
+    ['qtd', 'caixas', 'porCaixa', 'soltas', 'combinado', 'obs'].forEach(function (id) { document.getElementById(id).value = ''; });
+    document.getElementById('foto').value = '';
+    document.getElementById('fotoPrev').style.display = 'none';
+    document.getElementById('totalEntrada').textContent = '0';
+    document.querySelectorAll('[data-serv]').forEach(function (b) { b.classList.remove('sel'); });
+
+    var t = TEXTOS[tipo];
+    document.getElementById('formTitulo').textContent = t.titulo;
+    document.getElementById('formAjuda').textContent = t.ajuda;
+    document.getElementById('blocoEntrada').style.display = tipo === 'entrada' ? 'block' : 'none';
+    document.getElementById('blocoQtd').style.display = tipo === 'entrada' ? 'none' : 'block';
+    document.getElementById('blocoServico').style.display = tipo === 'servico' ? 'block' : 'none';
+    document.getElementById('blocoCombinado').style.display = tipo === 'servico' ? 'block' : 'none';
+    document.getElementById('blocoFoto').style.display = t.foto ? 'block' : 'none';
+    document.getElementById('fotoLabel').textContent = t.foto;
+
+    montarGrade(null);
+    mostrar('t-form');
+  }
+
+  // Produtos com o mesmo "Grupo no app" (ex.: Lâmpada) viram um botão só, que abre as opções.
+  function montarGrade(grupoAberto) {
+    var g = document.getElementById('gradeProdutos');
+    g.innerHTML = '';
+    var vistos = {};
+    estado.produtos.forEach(function (p, i) {
+      if (grupoAberto) {
+        if (p.grupo !== grupoAberto) return;
+        g.appendChild(botaoProduto(p, i, p.nome));
+      } else if (p.grupo) {
+        if (vistos[p.grupo]) return;
+        vistos[p.grupo] = true;
+        var b = document.createElement('button');
+        b.className = 'prod';
+        b.textContent = p.grupo + ' ▸';
+        b.onclick = function () { estado.produto = null; montarGrade(p.grupo); };
+        g.appendChild(b);
+      } else {
+        g.appendChild(botaoProduto(p, i, p.nome));
+      }
+    });
+    if (grupoAberto) {
+      var v = document.createElement('button');
+      v.className = 'prod';
+      v.textContent = '◂ Outros produtos';
+      v.onclick = function () { estado.produto = null; montarGrade(null); };
+      g.appendChild(v);
+    }
+  }
+
+  function botaoProduto(p, i, texto) {
+    var b = document.createElement('button');
+    b.className = 'prod' + (estado.tipo === 'retirada' && p.bloqueado ? ' bloq' : '');
+    b.textContent = texto;
+    b.onclick = function () { escolherProduto(i, b); };
+    return b;
+  }
+
+  function escolherProduto(i, botao) {
+    var p = estado.produtos[i];
+    if (estado.tipo === 'retirada' && p.bloqueado) {
+      if (!confirm(p.nome + ' está BLOQUEADO para o Cafu. Só continue se o Enzo liberou. Continuar?')) return;
+    }
+    estado.produto = p;
+    document.querySelectorAll('#gradeProdutos .prod').forEach(function (b) { b.classList.remove('sel'); });
+    botao.classList.add('sel');
+  }
+
+  function escolherServico(botao) {
+    estado.servico = botao.getAttribute('data-serv');
+    document.querySelectorAll('[data-serv]').forEach(function (b) { b.classList.remove('sel'); });
+    botao.classList.add('sel');
+  }
+
+  function num(id) { var v = parseInt(document.getElementById(id).value, 10); return isNaN(v) ? 0 : v; }
+
+  function calcTotal() {
+    var t = num('caixas') * num('porCaixa') + num('soltas');
+    document.getElementById('totalEntrada').textContent = t;
+    return t;
+  }
+
+  function lerFoto(input) {
+    estado.foto = '';
+    comprimirFoto(input, function (url) {
+      estado.foto = url;
+      var prev = document.getElementById('fotoPrev');
+      prev.src = url; prev.style.display = 'block';
+    });
+  }
+
+  // Reduz a foto para no máximo 1280 px antes de enviar (menos dados no celular).
+  function comprimirFoto(input, pronto) {
+    var arq = input.files && input.files[0];
+    if (!arq) return;
+    var leitor = new FileReader();
+    leitor.onload = function (ev) {
+      var img = new Image();
+      img.onload = function () {
+        var max = 1280, w = img.width, h = img.height;
+        if (w > max || h > max) { var f = Math.min(max / w, max / h); w = Math.round(w * f); h = Math.round(h * f); }
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        pronto(c.toDataURL('image/jpeg', 0.7));
+      };
+      img.src = ev.target.result;
+    };
+    leitor.readAsDataURL(arq);
+  }
+
+  function salvar() {
+    if (!estado.produto) return msg('msgForm', 'Escolha o produto.');
+    var dados = { tipo: estado.tipo, quem: estado.quem, produto: estado.produto.nome, sku: estado.produto.sku, obs: document.getElementById('obs').value };
+    if (estado.tipo === 'entrada') {
+      if (num('caixas') <= 0 && num('soltas') <= 0) return msg('msgForm', 'Diga quantas caixas (ou unidades soltas) chegaram.');
+      if (num('caixas') > 0 && num('porCaixa') <= 0) return msg('msgForm', 'Diga quantas unidades vêm em cada caixa.');
+      if (!estado.foto) return msg('msgForm', 'Tire a foto das caixas.');
+      dados.caixas = num('caixas'); dados.porCaixa = num('porCaixa'); dados.soltas = num('soltas');
+      dados.qtd = calcTotal();
+      dados.foto = estado.foto;
+    } else {
+      dados.qtd = num('qtd');
+      if (dados.qtd <= 0) return msg('msgForm', 'Digite a quantidade.');
+      if (estado.tipo === 'servico') {
+        if (!estado.servico) return msg('msgForm', 'Escolha Antecipação ou Última hora.');
+        dados.servicoTipo = estado.servico;
+        dados.combinadoEm = document.getElementById('combinado').value;
+        dados.foto = estado.foto;
+      }
+    }
+    var bt = document.getElementById('btSalvar');
+    bt.disabled = true; bt.textContent = 'Salvando...';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        bt.disabled = false; bt.textContent = 'Salvar';
+        iniciar();
+        msg('msgInicio', 'Salvo: ' + r.resumo, true);
+      })
+      .withFailureHandler(function (e) {
+        bt.disabled = false; bt.textContent = 'Salvar';
+        msg('msgForm', erroTexto(e));
+      })
+      .salvar(estado.pin, dados);
+  }
+
+  function voltar() { mostrar('t-inicio'); }
+
+  function desfazer() {
+    if (!confirm('Desfazer o seu último lançamento?')) return;
+    google.script.run
+      .withSuccessHandler(function (t) { iniciar(); msg('msgInicio', t, true); })
+      .withFailureHandler(function (e) { msg('msgInicio', erroTexto(e)); })
+      .desfazerUltimo(estado.pin, estado.quem);
+  }
+
+  /* ---- devolução ---- */
+  var devol = { entregador: 'Correios', fila: [], ocupado: false, fotoSem: '', leitor: null, ultimoLido: '', ultimoLidoEm: 0, bips: [] };
+
+  function abrirDevol() {
+    devol.fila = []; devol.ocupado = false; devol.fotoSem = ''; devol.bips = [];
+    escolherEntregador(document.querySelector('[data-ent="Correios"]'));
+    document.getElementById('codigo').value = '';
+    document.getElementById('obsDevol').value = '';
+    document.getElementById('blocoSemCodigo').style.display = 'none';
+    document.getElementById('estadoUltimo').style.display = 'none';
+    document.getElementById('listaBips').innerHTML = '';
+    msg('msgDevol', '');
+    mostrar('t-devol');
+    google.script.run
+      .withSuccessHandler(mostrarContagem)
+      .withFailureHandler(function (e) { msg('msgDevol', erroTexto(e)); })
+      .contagemDevolucoes(estado.pin);
+  }
+
+  function sairDevol() { desligarCamera(); voltar(); }
+
+  function mostrarContagem(c) {
+    if (!c) return;
+    var partes = [];
+    Object.keys(c.porEntregador || {}).forEach(function (k) { partes.push(k.replace('Transportadora ', 'Transp. ') + ' ' + c.porEntregador[k]); });
+    document.getElementById('contagemDevol').innerHTML = 'Hoje: <b>' + c.total + '</b> devoluções' +
+      (partes.length ? '<br><small>' + esc(partes.join(' · ')) + '</small>' : (c.flex ? ', ' + c.flex + ' do Flex' : ''));
+  }
+
+  function escolherEntregador(botao) {
+    devol.entregador = botao.getAttribute('data-ent');
+    document.querySelectorAll('[data-ent]').forEach(function (b) { b.classList.remove('sel'); });
+    botao.classList.add('sel');
+  }
+
+  /* som e vibração (no iPhone o som só funciona depois de um toque na tela) */
+  var audio = null;
+  function prepararSom() {
+    try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) {}
+  }
+  function tom(freq, dur, atraso) {
+    if (!audio) return;
+    var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + (atraso || 0);
+    o.frequency.value = freq; o.type = 'square';
+    g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + dur);
+  }
+  function bipOk() { tom(1800, 0.12); if (navigator.vibrate) navigator.vibrate(60); }
+  function bipErro() { tom(300, 0.18); tom(300, 0.18, 0.25); if (navigator.vibrate) navigator.vibrate([120, 80, 120]); }
+
+  /* câmera ao vivo (html5-qrcode); se não abrir, cai para "foto do código" */
+  function ligarCamera() {
+    prepararSom();
+    if (devol.leitor) return desligarCamera();
+    if (typeof Html5Qrcode === 'undefined') return semCameraAoVivo('o leitor não carregou');
+    var leitor = new Html5Qrcode('leitorCamera');
+    leitor.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 160 } }, aoLerCodigo, function () {})
+      .then(function () {
+        devol.leitor = leitor;
+        document.getElementById('btCamera').textContent = 'Desligar a câmera';
+        document.getElementById('blocoFotoCodigo').style.display = 'none';
+      })
+      .catch(function (e) { semCameraAoVivo(String(e)); });
+  }
+
+  function desligarCamera() {
+    if (!devol.leitor) return;
+    var l = devol.leitor; devol.leitor = null;
+    l.stop().then(function () { l.clear(); }).catch(function () {});
+    document.getElementById('btCamera').textContent = 'Ligar a câmera e bipar';
+  }
+
+  function semCameraAoVivo(motivo) {
+    document.getElementById('blocoFotoCodigo').style.display = 'block';
+    msg('msgDevol', 'A câmera ao vivo não abriu (' + motivo + '). Use a foto do código.');
+  }
+
+  function lerCodigoDaFoto(input) {
+    prepararSom();
+    var arq = input.files && input.files[0];
+    if (!arq) return;
+    if (typeof Html5Qrcode === 'undefined') return msg('msgDevol', 'O leitor não carregou. Digite o código.');
+    var tmp = new Html5Qrcode('leitorCamera');
+    tmp.scanFile(arq, false)
+      .then(function (texto) { input.value = ''; aoLerCodigo(texto); })
+      .catch(function () { input.value = ''; bipErro(); msg('msgDevol', 'Não consegui ler o código nessa foto. Tente de novo mais perto, ou digite.'); });
+  }
+
+  function aoLerCodigo(texto) {
+    var codigo = String(texto || '').trim();
+    if (!codigo) return;
+    // a câmera lê o mesmo código várias vezes por segundo: ignora repetição em 3 segundos
+    if (codigo === devol.ultimoLido && Date.now() - devol.ultimoLidoEm < 3000) return;
+    devol.ultimoLido = codigo; devol.ultimoLidoEm = Date.now();
+    enfileirar(codigo);
+  }
+
+  function enfileirarDoCampo() {
+    prepararSom();
+    var campo = document.getElementById('codigo');
+    var codigo = campo.value.trim();
+    campo.value = '';
+    if (codigo) enfileirar(codigo);
+  }
+
+  function marcarEstado(cartao) { prepararSom(); enfileirar(cartao); }
+
+  // Cada código entra numa fila e é gravado na ordem (bips rápidos não se perdem).
+  function enfileirar(codigo) {
+    var obs = '';
+    if (codigo.toUpperCase().indexOf('EST-') !== 0) {
+      obs = document.getElementById('obsDevol').value;
+      document.getElementById('obsDevol').value = '';
+    }
+    devol.fila.push({ codigo: codigo, entregador: devol.entregador, obs: obs });
+    processarFila();
+  }
+
+  function processarFila() {
+    if (devol.ocupado || !devol.fila.length) return;
+    devol.ocupado = true;
+    var item = devol.fila.shift();
+    enviarBip({ quem: estado.quem, codigo: item.codigo, entregador: item.entregador, obs: item.obs });
+  }
+
+  function enviarBip(d) {
+    msg('msgDevol', 'Gravando ' + (d.codigo || 'pacote sem código') + '...', true);
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (r.repetido) {
+          bipErro();
+          if (confirm(d.codigo + ' já foi bipado hoje às ' + r.hora + '. Gravar de novo?')) {
+            d.confirmarRepetido = true;
+            return enviarBip(d);
+          }
+          msg('msgDevol', 'Não gravado (repetido): ' + d.codigo);
+        } else if (r.estado) {
+          bipOk();
+          msg('msgDevol', r.msg, true);
+          document.getElementById('estadoAtual').textContent = r.estado;
+          if (devol.bips.length && devol.bips[0].codigo === r.codigoEstado) { devol.bips[0].estado = r.estado; desenharLista(); }
+          mostrarContagem(r.contagem);
+        } else {
+          bipOk();
+          msg('msgDevol', r.msg, true);
+          mostrarContagem(r.contagem);
+          devol.bips.unshift({ codigo: r.codigo, hora: r.hora, entregador: r.entregador, estado: 'Lacrado ok', esperado: r.esperado || '' });
+          var espEl = document.getElementById('esperadoUltimo');
+          espEl.textContent = r.esperado || '';
+          espEl.className = 'esperado' + (r.esperado ? (r.achouEsperado ? ' sim' : ' nao') : '');
+          if (devol.bips.length > 30) devol.bips.pop();
+          desenharLista();
+          document.getElementById('estadoCodigo').textContent = r.codigo;
+          document.getElementById('estadoAtual').textContent = 'Lacrado ok';
+          document.getElementById('estadoUltimo').style.display = 'block';
+          if (d.semCodigo) {
+            devol.fotoSem = '';
+            document.getElementById('fotoSem').value = '';
+            document.getElementById('fotoSemPrev').style.display = 'none';
+            document.getElementById('blocoSemCodigo').style.display = 'none';
+          }
+        }
+        devol.ocupado = false;
+        processarFila();
+      })
+      .withFailureHandler(function (e) {
+        bipErro();
+        msg('msgDevol', erroTexto(e) + (d.codigo ? ' (código ' + d.codigo + ')' : ''));
+        devol.ocupado = false;
+        processarFila();
+      })
+      .bipar(estado.pin, d);
+  }
+
+  function desenharLista() {
+    var html = '';
+    devol.bips.forEach(function (b) {
+      var flex = b.entregador === 'Motoboy Flex';
+      var ruim = b.estado !== 'Lacrado ok';
+      html += '<div class="item' + (flex ? ' flex' : '') + '"><span>' + esc(b.codigo) + '<br><small>' + esc(b.hora + ' · ' + b.entregador) + '</small>' +
+              (b.esperado ? '<small class="esp">' + esc(b.esperado) + '</small>' : '') + '</span>' +
+              '<span class="' + (ruim ? 'est-ruim' : '') + '">' + esc(b.estado) + '</span></div>';
+    });
+    document.getElementById('listaBips').innerHTML = html;
+  }
+
+  function mostrarSemCodigo() {
+    document.getElementById('blocoSemCodigo').style.display = 'block';
+  }
+
+  function lerFotoSem(input) {
+    comprimirFoto(input, function (url) {
+      devol.fotoSem = url;
+      var prev = document.getElementById('fotoSemPrev');
+      prev.src = url; prev.style.display = 'block';
+    });
+  }
+
+  function salvarSemCodigo() {
+    prepararSom();
+    if (!devol.fotoSem) return msg('msgDevol', 'Tire a foto do pacote.');
+    if (devol.ocupado) return msg('msgDevol', 'Espere gravar o último bip.');
+    devol.ocupado = true;
+    var obs = document.getElementById('obsDevol').value;
+    document.getElementById('obsDevol').value = '';
+    enviarBip({ quem: estado.quem, semCodigo: true, foto: devol.fotoSem, entregador: devol.entregador, obs: obs });
+  }
+
+  function desfazerDevol() {
+    if (!confirm('Desfazer o último bip?')) return;
+    google.script.run
+      .withSuccessHandler(function (t) {
+        msg('msgDevol', t, true);
+        if (devol.bips.length) { devol.bips.shift(); desenharLista(); }
+        document.getElementById('estadoUltimo').style.display = 'none';
+        google.script.run.withSuccessHandler(mostrarContagem).contagemDevolucoes(estado.pin);
+      })
+      .withFailureHandler(function (e) { msg('msgDevol', erroTexto(e)); })
+      .desfazerUltimo(estado.pin, estado.quem);
+  }
+
+  /* ---- começo ---- */
+  (function () {
+    // Entra direto. Se o app tiver código (APP_PIN) e o celular não souber, o servidor recusa e aparece a tela do código.
+    estado.pin = localStorage.getItem('pc_pin') || '';
+    estado.quem = 'Bruno';
+    iniciar();
+  })();
+</script>
+</body>
+</html>
