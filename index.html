@@ -156,6 +156,13 @@
   .veio4 { grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .veio4 .prod { font-size: 14px; padding: 10px 2px; min-height: 46px; }
   #t-devol .leitor { margin-top: 10px; }
+  /* janela da câmera com altura fixa: a imagem é cortada só na tela, o leitor vê a imagem inteira */
+  #leitorCamera.ligada { position: relative; height: 30vh; max-height: 220px; min-height: 160px; }
+  #leitorCamera.ligada > div, #leitorCamera.ligada video { width: 100% !important; height: 100% !important; }
+  #leitorCamera.ligada video { object-fit: cover; display: block; }
+  #leitorCamera.ligada canvas, #leitorCamera.ligada img, #leitorCamera #qr-shaded-region { display: none !important; }
+  #leitorCamera.ligada::after { content: ""; position: absolute; left: 8%; right: 8%; top: 22%; bottom: 22%;
+    border: 2px solid rgba(255,255,255,.9); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.25); pointer-events: none; }
   #t-devol #btCamera { margin: 10px 0 0; min-height: 50px; }
   #t-devol .msg { margin: 10px 0 0; font-size: 16px; font-weight: 650; word-break: break-all; }
   #t-devol .estado-ultimo { margin-top: 8px; padding: 10px 12px; }
@@ -647,15 +654,13 @@
     if (devol.leitor) return desligarCamera();
     if (typeof Html5Qrcode === 'undefined') return semCameraAoVivo('o leitor não carregou');
     var leitor = new Html5Qrcode('leitorCamera', configLeitor());
-    leitor.start({ facingMode: 'environment' }, {
-        fps: 12,
-        // área de leitura larga, que serve para código de barras (comprido) e para QR
-        qrbox: function (w, h) { return { width: Math.floor(w * 0.9), height: Math.floor(h * 0.75) }; },
-        aspectRatio: 1.7778
-      }, aoLerCodigo, function () {})
+    // Sem "qrbox": o leitor olha a imagem inteira. A janela da câmera na tela tem altura fixa (CSS) e só
+    // corta o que aparece; assim a câmera não ocupa a tela toda no iPhone/Android (imagem vem "em pé").
+    leitor.start({ facingMode: 'environment' }, { fps: 12 }, aoLerCodigo, function () {})
       .then(function () {
         devol.leitor = leitor;
         document.getElementById('btCamera').textContent = 'Desligar a câmera';
+        document.getElementById('leitorCamera').classList.add('ligada');
         window.scrollTo(0, 0);
         document.getElementById('blocoFotoCodigo').style.display = 'none';
       })
@@ -677,6 +682,7 @@
     var l = devol.leitor; devol.leitor = null;
     l.stop().then(function () { l.clear(); }).catch(function () {});
     document.getElementById('btCamera').textContent = 'Ligar a câmera e bipar';
+    document.getElementById('leitorCamera').classList.remove('ligada');
   }
 
   function semCameraAoVivo(motivo) {
