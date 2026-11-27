@@ -3,6 +3,11 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1f33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prep Center">
+<title>Prep Center · Gudeltec</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
   // Fora do Google (no site), google.script.run não existe: este pedaço faz o mesmo papel,
@@ -32,76 +37,126 @@
   })();
 </script>
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #f2f2f2; color: #1a1a1a; font-size: 18px; }
-  header { background: #1f3a5f; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
-  header h1 { margin: 0; font-size: 20px; }
-  header small { opacity: .85; font-size: 14px; }
-  main { padding: 14px; max-width: 520px; margin: 0 auto; }
+  :root {
+    --fundo: #f3f5f8; --cartao: #ffffff; --tinta: #0f1f33; --suave: #5b6b80; --linha: #e1e6ee;
+    --marca: #0f1f33; --entrada: #15803d; --retirada: #b91c1c; --servico: #6d28d9; --devol: #0f766e; --flex: #c2410c;
+    --ok-fundo: #e8f6ee; --erro-fundo: #fdecec; --aviso-fundo: #fff6db; --info-fundo: #e8f0fe;
+    --raio: 16px; --sombra: 0 1px 2px rgba(15,31,51,.06), 0 4px 14px rgba(15,31,51,.06);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         background: var(--fundo); color: var(--tinta); font-size: 17px; line-height: 1.4; }
+  header { position: sticky; top: 0; z-index: 10; background: var(--marca); color: #fff;
+           padding: calc(12px + env(safe-area-inset-top)) 18px 12px; display: flex; justify-content: space-between; align-items: center; }
+  .marca { display: flex; flex-direction: column; }
+  .marca small { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+  header h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+  #quemTopo { font-size: 13px; background: rgba(255,255,255,.12); padding: 5px 11px; border-radius: 999px; }
+  #quemTopo:empty { display: none; }
+  main { padding: 18px 16px calc(28px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; }
   .tela { display: none; }
-  .tela.ativa { display: block; }
-  .aviso { border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font-size: 16px; line-height: 1.35; }
-  .aviso.alerta { background: #fde2e1; border-left: 6px solid #c62828; }
-  .aviso.atencao { background: #fff4c2; border-left: 6px solid #e0a800; }
-  .aviso.info { background: #e3f0ff; border-left: 6px solid #1f6feb; }
-  .botao { display: block; width: 100%; border: 0; border-radius: 12px; padding: 20px 16px; margin: 12px 0; font-size: 20px; font-weight: bold; color: #fff; text-align: left; }
-  .botao span { display: block; font-size: 14px; font-weight: normal; opacity: .9; margin-top: 4px; }
-  .b-entrada { background: #2e7d32; }
-  .b-retirada { background: #c62828; }
-  .b-servico { background: #6a1b9a; }
-  .b-salvar { background: #1f3a5f; text-align: center; }
-  .b-sec { background: #fff; color: #1f3a5f; border: 2px solid #1f3a5f; text-align: center; padding: 14px; font-size: 17px; }
-  label { display: block; font-weight: bold; margin: 16px 0 6px; }
-  input[type=number], input[type=text], input[type=password], select, textarea { width: 100%; font-size: 22px; padding: 12px; border: 2px solid #bbb; border-radius: 10px; background: #fff; }
-  textarea { font-size: 17px; min-height: 60px; }
-  .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .prod { border: 2px solid #bbb; background: #fff; border-radius: 10px; padding: 14px 8px; font-size: 16px; text-align: center; }
-  .prod.sel { border-color: #1f3a5f; background: #dce8f7; font-weight: bold; }
-  .prod.bloq { border-color: #c62828; color: #c62828; }
-  .prod.bloq::after { content: " (bloqueado)"; font-size: 13px; display: block; }
-  .tres { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-  .tres label { font-size: 14px; margin-top: 8px; }
-  .total { background: #fff; border-radius: 10px; padding: 12px; margin-top: 10px; font-size: 20px; text-align: center; }
-  .total b { font-size: 28px; }
-  .msg { padding: 14px; border-radius: 10px; margin: 12px 0; font-size: 17px; display: none; }
-  .msg.ok { display: block; background: #d7f5dc; border: 2px solid #2e7d32; }
-  .msg.erro { display: block; background: #fde2e1; border: 2px solid #c62828; }
-  .foto-prev { max-width: 100%; border-radius: 10px; margin-top: 8px; display: none; }
-  .tipo-serv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .titulo-form { font-size: 22px; margin: 6px 0 2px; }
-  .ajuda { font-size: 14px; color: #555; margin: 4px 0 0; }
-  .carregando { text-align: center; padding: 30px; color: #555; }
-  .b-devol { background: #00695c; }
-  .codigo { font-size: 26px !important; letter-spacing: 1px; }
-  .contagem { background: #fff; border-radius: 10px; padding: 12px; font-size: 18px; text-align: center; margin-bottom: 8px; }
-  .contagem b { font-size: 24px; }
-  .veio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .veio .prod.sel { background: #00695c; color: #fff; border-color: #00695c; }
-  .veio .prod.flex { border-color: #e65100; color: #e65100; }
-  .veio .prod.flex.sel { background: #e65100; color: #fff; }
-  .leitor { margin-top: 12px; border-radius: 12px; overflow: hidden; }
-  .estado-ultimo { background: #fff; border: 2px solid #00695c; border-radius: 12px; padding: 10px; margin-top: 10px; font-size: 16px; }
-  .estados { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; }
-  .estados button { border: 2px solid #bbb; background: #fafafa; border-radius: 8px; padding: 12px 4px; font-size: 15px; }
-  .titulo-lista { margin: 20px 0 6px; font-size: 17px; }
-  .lista .item { background: #fff; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
-  .lista .item.flex { border-left: 5px solid #e65100; }
-  .lista .item .est-ruim { color: #c62828; font-weight: bold; }
-  .esperado { margin-top: 6px; padding: 8px; border-radius: 8px; font-size: 16px; font-weight: bold; }
-  .esperado.sim { background: #d7f5dc; }
-  .esperado.nao { background: #fff4c2; }
-  .lista .item small.esp { display: block; color: #555; }
+  .tela.ativa { display: block; animation: entra .18s ease-out; }
+  @keyframes entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* avisos */
+  .aviso { border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; font-size: 15px; border: 1px solid transparent; }
+  .aviso.alerta { background: var(--erro-fundo); border-color: #f5c2c2; color: #7f1d1d; }
+  .aviso.atencao { background: var(--aviso-fundo); border-color: #f1dc9a; color: #6b4e00; }
+  .aviso.info { background: var(--info-fundo); border-color: #c8d8fb; color: #1e3a8a; }
+  .carregando { text-align: center; padding: 26px; color: var(--suave); font-size: 15px; }
+
+  /* cartões de ação da tela inicial */
+  .acao { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: var(--cartao); border: 1px solid var(--linha);
+          border-radius: var(--raio); padding: 16px; margin: 0 0 12px; box-shadow: var(--sombra); color: var(--tinta); font: inherit; cursor: pointer; }
+  .acao:active { transform: scale(.985); }
+  .acao .ic { flex: 0 0 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; color: #fff; }
+  .acao .ic svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .acao .tx { flex: 1; display: flex; flex-direction: column; }
+  .acao .tx b { font-size: 17px; font-weight: 650; }
+  .acao .tx small { font-size: 14px; color: var(--suave); margin-top: 2px; }
+  .acao .seta { font-size: 26px; color: #b3bdca; }
+  .a-entrada .ic { background: var(--entrada); } .a-retirada .ic { background: var(--retirada); }
+  .a-servico .ic { background: var(--servico); } .a-devol .ic { background: var(--devol); }
+  .a-desfazer { box-shadow: none; background: transparent; } .a-desfazer .ic { background: #e6ebf2; color: var(--suave); }
+
+  /* botões */
+  .botao { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; border: 0; border-radius: 14px;
+           padding: 14px 16px; margin: 12px 0; font: inherit; font-size: 17px; font-weight: 650; color: #fff; background: var(--marca); cursor: pointer; }
+  .botao:active { transform: scale(.985); }
+  .botao:disabled { opacity: .55; }
+  .botao span { display: none; }
+  .b-salvar { background: var(--marca); }
+  .b-devol { background: var(--devol); }
+  .b-sec { background: transparent; color: var(--tinta); border: 1px solid var(--linha); font-weight: 600; }
+
+  /* formulários */
+  .titulo-form { font-size: 24px; font-weight: 700; letter-spacing: -.02em; margin: 2px 0 4px; }
+  .ajuda { font-size: 15px; color: var(--suave); margin: 0 0 6px; }
+  label { display: block; font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); margin: 20px 0 8px; }
+  input[type=number], input[type=text], input[type=password], select, textarea {
+    width: 100%; font: inherit; font-size: 18px; padding: 14px; border: 1px solid #cfd7e2; border-radius: 12px; background: #fff; color: var(--tinta); -webkit-appearance: none; }
+  input:focus, textarea:focus { outline: none; border-color: var(--marca); box-shadow: 0 0 0 3px rgba(15,31,51,.12); }
+  input[type=file] { font-size: 15px; width: 100%; padding: 12px; background: #fff; border: 1px dashed #cfd7e2; border-radius: 12px; }
+  textarea { min-height: 70px; resize: vertical; }
+  .grade, .tipo-serv, .veio { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .prod { border: 1px solid var(--linha); background: #fff; border-radius: 12px; padding: 14px 10px; font: inherit; font-size: 15px; font-weight: 550;
+          text-align: center; color: var(--tinta); min-height: 52px; cursor: pointer; box-shadow: 0 1px 2px rgba(15,31,51,.04); }
+  .prod.sel { border-color: var(--marca); background: var(--marca); color: #fff; }
+  .prod.bloq { border-color: #f1b5b5; color: var(--retirada); }
+  .prod.bloq::after { content: "bloqueado"; display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-top: 2px; }
+  .tres { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .tres label { margin-top: 18px; font-size: 11px; }
+  .total { background: #fff; border: 1px solid var(--linha); border-radius: 12px; padding: 14px; margin-top: 12px; text-align: center; color: var(--suave); }
+  .total b { font-size: 30px; color: var(--tinta); display: block; }
+  .foto-prev { max-width: 100%; border-radius: 12px; margin-top: 10px; display: none; }
+  .msg { padding: 13px 15px; border-radius: 12px; margin: 12px 0; font-size: 15px; display: none; font-weight: 550; }
+  .msg.ok { display: block; background: var(--ok-fundo); color: #14532d; }
+  .msg.erro { display: block; background: var(--erro-fundo); color: #7f1d1d; }
+
+  /* devolução */
+  .contagem { background: var(--marca); color: #fff; border-radius: var(--raio); padding: 16px 18px; margin: 6px 0 4px; font-size: 15px; }
+  .contagem b { font-size: 34px; font-weight: 750; letter-spacing: -.02em; margin-right: 4px; }
+  .contagem small { display: block; margin-top: 6px; opacity: .75; font-size: 13px; }
+  .veio .prod.sel { background: var(--devol); border-color: var(--devol); }
+  .veio .prod.flex { color: var(--flex); border-color: #f3c9ad; }
+  .veio .prod.flex.sel { background: var(--flex); border-color: var(--flex); color: #fff; }
+  .leitor { margin-top: 14px; border-radius: var(--raio); overflow: hidden; background: #000; }
+  .leitor:empty { display: none; }
+  .leitor video { width: 100% !important; display: block; }
+  .estado-ultimo { background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px; margin-top: 12px; font-size: 15px; box-shadow: var(--sombra); }
+  .estado-ultimo b { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 15px; }
+  .estados { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .estados button { border: 1px solid var(--linha); background: #f7f9fb; border-radius: 10px; padding: 12px 4px; font: inherit; font-size: 14px; font-weight: 600; color: var(--tinta); }
+  .estados button:active { background: var(--marca); color: #fff; }
+  .esperado { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+  .esperado:empty { display: none; }
+  .esperado.sim { background: var(--ok-fundo); color: #14532d; }
+  .esperado.nao { background: var(--aviso-fundo); color: #6b4e00; }
+  .codigo { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 20px !important; letter-spacing: .04em; }
+  .titulo-lista { margin: 26px 0 10px; font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); }
+  .lista { background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden; }
+  .lista:empty { display: none; }
+  .lista .item { padding: 12px 14px; border-bottom: 1px solid var(--linha); font-size: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .lista .item:last-child { border-bottom: 0; }
+  .lista .item > span:first-child { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 14px; word-break: break-all; }
+  .lista .item small { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--suave); font-size: 12px; }
+  .lista .item small.esp { display: block; margin-top: 2px; }
+  .lista .item > span:last-child { flex: 0 0 auto; font-size: 12px; font-weight: 650; padding: 4px 9px; border-radius: 999px; background: var(--ok-fundo); color: #14532d; }
+  .lista .item > span.est-ruim { background: var(--erro-fundo); color: #7f1d1d; }
+  .lista .item.flex { box-shadow: inset 4px 0 0 var(--flex); }
 </style>
 </head>
 <body>
 <header>
-  <h1>Prep Center</h1>
-  <small id="quemTopo"></small>
+  <div class="marca"><small>Gudeltec</small><h1>Prep Center</h1></div>
+  <span id="quemTopo"></span>
 </header>
 <main>
 
   <!-- Entrar -->
   <section id="t-entrar" class="tela">
+    <h2 class="titulo-form">Entrar</h2>
     <label for="pin">Código de acesso</label>
     <input id="pin" type="password" inputmode="numeric" autocomplete="off">
     <button class="botao b-salvar" onclick="entrar()">Entrar</button>
@@ -111,12 +166,32 @@
   <!-- Início -->
   <section id="t-inicio" class="tela">
     <div id="avisos"><div class="carregando">Carregando...</div></div>
-    <button class="botao b-entrada" onclick="abrir('entrada')">Chegou mercadoria do Cafu<span>Caixas que chegaram para o estoque dele</span></button>
-    <button class="botao b-retirada" onclick="abrir('retirada')">Peguei da nossa prateleira para o Cafu<span>Produto da Gudeltec que foi para os pedidos dele</span></button>
-    <button class="botao b-servico" onclick="abrir('servico')">Serviço extra<span>Antecipação ou última hora</span></button>
-    <button class="botao b-devol" id="btDevol" style="display:none" onclick="abrirDevol()">Chegou devolução<span>Bipe o código da etiqueta de cada pacote</span></button>
+    <button class="acao a-entrada" onclick="abrir('entrada')">
+      <span class="ic"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg></span>
+      <span class="tx"><b>Chegou mercadoria do Cafu</b><small>Caixas para o estoque dele</small></span>
+      <span class="seta">›</span>
+    </button>
+    <button class="acao a-retirada" onclick="abrir('retirada')">
+      <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M17 15l3 3-3 3"/></svg></span>
+      <span class="tx"><b>Peguei da nossa prateleira</b><small>Produto da Gudeltec para o Cafu</small></span>
+      <span class="seta">›</span>
+    </button>
+    <button class="acao a-servico" onclick="abrir('servico')">
+      <span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
+      <span class="tx"><b>Serviço extra</b><small>Antecipação ou última hora</small></span>
+      <span class="seta">›</span>
+    </button>
+    <button class="acao a-devol" id="btDevol" style="display:none" onclick="abrirDevol()">
+      <span class="ic"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></span>
+      <span class="tx"><b>Chegou devolução</b><small>Bipe a etiqueta de cada pacote</small></span>
+      <span class="seta">›</span>
+    </button>
     <div id="msgInicio" class="msg"></div>
-    <button class="botao b-sec" onclick="desfazer()">Desfazer o meu último lançamento</button>
+    <button class="acao a-desfazer" onclick="desfazer()">
+      <span class="ic"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></span>
+      <span class="tx"><b>Desfazer o último lançamento</b><small>Até 15 minutos depois</small></span>
+      <span class="seta">›</span>
+    </button>
   </section>
 
   <!-- Formulário -->
@@ -279,7 +354,7 @@
     google.script.run
       .withSuccessHandler(function (r) {
         estado.produtos = r.produtos;
-        document.getElementById('btDevol').style.display = r.devolAtivo ? 'block' : 'none';
+        document.getElementById('btDevol').style.display = r.devolAtivo ? 'flex' : 'none';
         var html = '';
         r.avisos.forEach(function (a) { html += '<div class="aviso ' + a.tipo + '">' + esc(a.texto) + '</div>'; });
         document.getElementById('avisos').innerHTML = html;
@@ -494,34 +569,79 @@
     botao.classList.add('sel');
   }
 
-  /* som e vibração (no iPhone o som só funciona depois de um toque na tela) */
-  var audio = null;
+  /* som e vibração
+     O som sai por um arquivo de áudio (não pelo "sintetizador"), porque no iPhone o arquivo de áudio
+     toca mesmo com a chave do silencioso ligada. O primeiro toque na tela "destrava" o som. */
+  var sons = null;
+  function gerarWav(partes) {
+    // partes: [[frequência, milissegundos], ...]; frequência 0 = silêncio
+    var taxa = 22050, amostras = [];
+    partes.forEach(function (p) {
+      var n = Math.floor(taxa * p[1] / 1000);
+      for (var i = 0; i < n; i++) {
+        var env = Math.min(1, i / 200, (n - i) / 200);
+        amostras.push(p[0] ? Math.sin(2 * Math.PI * p[0] * i / taxa) * 0.6 * env : 0);
+      }
+    });
+    var buf = new ArrayBuffer(44 + amostras.length * 2), v = new DataView(buf);
+    function txt(o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); }
+    txt(0, 'RIFF'); v.setUint32(4, 36 + amostras.length * 2, true); txt(8, 'WAVE'); txt(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, taxa, true);
+    v.setUint32(28, taxa * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); txt(36, 'data');
+    v.setUint32(40, amostras.length * 2, true);
+    amostras.forEach(function (x, i) { v.setInt16(44 + i * 2, x * 32767, true); });
+    var bin = '', bytes = new Uint8Array(buf);
+    for (var j = 0; j < bytes.length; j++) bin += String.fromCharCode(bytes[j]);
+    return 'data:audio/wav;base64,' + btoa(bin);
+  }
   function prepararSom() {
-    try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) {}
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (sons) return;
+    sons = { ok: new Audio(gerarWav([[2000, 110]])), erro: new Audio(gerarWav([[330, 170], [0, 90], [330, 170]])) };
+    Object.keys(sons).forEach(function (k) {
+      var a = sons[k]; a.preload = 'auto'; a.muted = true;
+      var p = a.play(); if (p && p.then) p.then(function () { a.pause(); a.currentTime = 0; a.muted = false; }).catch(function () { a.muted = false; });
+      else a.muted = false;
+    });
   }
-  function tom(freq, dur, atraso) {
-    if (!audio) return;
-    var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + (atraso || 0);
-    o.frequency.value = freq; o.type = 'square';
-    g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + dur);
+  function tocar(nome) {
+    if (!sons) return;
+    var a = sons[nome];
+    try { a.muted = false; a.currentTime = 0; var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
   }
-  function bipOk() { tom(1800, 0.12); if (navigator.vibrate) navigator.vibrate(60); }
-  function bipErro() { tom(300, 0.18); tom(300, 0.18, 0.25); if (navigator.vibrate) navigator.vibrate([120, 80, 120]); }
+  function bipOk() { tocar('ok'); if (navigator.vibrate) navigator.vibrate(60); }
+  function bipErro() { tocar('erro'); if (navigator.vibrate) navigator.vibrate([120, 80, 120]); }
+  document.addEventListener('touchend', prepararSom, { once: true });
+  document.addEventListener('click', prepararSom, { once: true });
 
   /* câmera ao vivo (html5-qrcode); se não abrir, cai para "foto do código" */
   function ligarCamera() {
     prepararSom();
     if (devol.leitor) return desligarCamera();
     if (typeof Html5Qrcode === 'undefined') return semCameraAoVivo('o leitor não carregou');
-    var leitor = new Html5Qrcode('leitorCamera');
-    leitor.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 160 } }, aoLerCodigo, function () {})
+    var leitor = new Html5Qrcode('leitorCamera', configLeitor());
+    leitor.start({ facingMode: 'environment' }, {
+        fps: 12,
+        // área de leitura larga, que serve para código de barras (comprido) e para QR
+        qrbox: function (w, h) { return { width: Math.floor(w * 0.88), height: Math.floor(Math.min(h, w) * 0.55) }; },
+        aspectRatio: 1.333
+      }, aoLerCodigo, function () {})
       .then(function () {
         devol.leitor = leitor;
         document.getElementById('btCamera').textContent = 'Desligar a câmera';
         document.getElementById('blocoFotoCodigo').style.display = 'none';
       })
       .catch(function (e) { semCameraAoVivo(String(e)); });
+  }
+
+  // Lê QR code e os códigos de barras das etiquetas (Correios, Shopee, ML, TikTok usam Code 128 e QR)
+  function configLeitor() {
+    var F = Html5QrcodeSupportedFormats;
+    return {
+      verbose: false,
+      formatsToSupport: [F.QR_CODE, F.CODE_128, F.CODE_39, F.CODE_93, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.ITF, F.CODABAR, F.DATA_MATRIX, F.PDF_417],
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+    };
   }
 
   function desligarCamera() {
@@ -541,7 +661,7 @@
     var arq = input.files && input.files[0];
     if (!arq) return;
     if (typeof Html5Qrcode === 'undefined') return msg('msgDevol', 'O leitor não carregou. Digite o código.');
-    var tmp = new Html5Qrcode('leitorCamera');
+    var tmp = new Html5Qrcode('leitorCamera', configLeitor());
     tmp.scanFile(arq, false)
       .then(function (texto) { input.value = ''; aoLerCodigo(texto); })
       .catch(function () { input.value = ''; bipErro(); msg('msgDevol', 'Não consegui ler o código nessa foto. Tente de novo mais perto, ou digite.'); });
