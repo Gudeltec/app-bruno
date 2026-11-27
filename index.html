@@ -699,9 +699,9 @@
     var codigo = String(texto || '').trim();
     if (!codigo) return;
     // a câmera lê o mesmo código várias vezes por segundo: ignora repetição em 3 segundos
-    if (codigo === devol.ultimoLido && Date.now() - devol.ultimoLidoEm < 3000) return;
+    if (codigo === devol.ultimoLido && Date.now() - devol.ultimoLidoEm < 8000) return;
     devol.ultimoLido = codigo; devol.ultimoLidoEm = Date.now();
-    enfileirar(codigo);
+    enfileirar(codigo, 'camera');
   }
 
   function enfileirarDoCampo() {
@@ -709,19 +709,20 @@
     var campo = document.getElementById('codigo');
     var codigo = campo.value.trim();
     campo.value = '';
-    if (codigo) enfileirar(codigo);
+    if (codigo) enfileirar(codigo, 'manual');
   }
 
-  function marcarEstado(cartao) { prepararSom(); enfileirar(cartao); }
+  function marcarEstado(cartao) { prepararSom(); enfileirar(cartao, 'manual'); }
 
   // Cada código entra numa fila e é gravado na ordem (bips rápidos não se perdem).
-  function enfileirar(codigo) {
+  // origem: 'camera' (lido pela câmera) ou 'manual' (digitado, leitor, botão de estado)
+  function enfileirar(codigo, origem) {
     var obs = '';
     if (codigo.toUpperCase().indexOf('EST-') !== 0) {
       obs = document.getElementById('obsDevol').value;
       document.getElementById('obsDevol').value = '';
     }
-    devol.fila.push({ codigo: codigo, entregador: devol.entregador, obs: obs });
+    devol.fila.push({ codigo: codigo, entregador: devol.entregador, obs: obs, origem: origem || 'manual' });
     processarFila();
   }
 
@@ -729,14 +730,18 @@
     if (devol.ocupado || !devol.fila.length) return;
     devol.ocupado = true;
     var item = devol.fila.shift();
-    enviarBip({ quem: estado.quem, codigo: item.codigo, entregador: item.entregador, obs: item.obs });
+    enviarBip({ quem: estado.quem, codigo: item.codigo, entregador: item.entregador, obs: item.obs, origem: item.origem });
   }
 
   function enviarBip(d) {
     msg('msgDevol', 'Gravando ' + (d.codigo || 'pacote sem código') + '...', true);
     google.script.run
       .withSuccessHandler(function (r) {
-        if (r.repetido) {
+        if (r.repetido && d.origem === 'camera') {
+          // Câmera: pacote repetido nunca é gravado de novo, nem pergunta (Enzo, 2026-11-27: na correria o OK gravava 4 vezes)
+          bipErro();
+          msg('msgDevol', 'Já bipado às ' + r.hora + ': ' + d.codigo + '. Não gravado de novo.');
+        } else if (r.repetido) {
           bipErro();
           if (confirm(d.codigo + ' já foi bipado hoje às ' + r.hora + '. Gravar de novo?')) {
             d.confirmarRepetido = true;
