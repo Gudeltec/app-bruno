@@ -145,6 +145,29 @@
   .lista .item > span:last-child { flex: 0 0 auto; font-size: 12px; font-weight: 650; padding: 4px 9px; border-radius: 999px; background: var(--ok-fundo); color: #14532d; }
   .lista .item > span.est-ruim { background: var(--erro-fundo); color: #7f1d1d; }
   .lista .item.flex { box-shadow: inset 4px 0 0 var(--flex); }
+
+  /* tela de devolução compacta: bipar sem rolar */
+  .topo-devol { display: flex; justify-content: space-between; align-items: center; margin: -4px 0 8px; }
+  .topo-devol h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+  .link-voltar { background: none; border: 0; color: var(--devol); font: inherit; font-size: 16px; font-weight: 650; padding: 6px 0 6px 12px; }
+  #t-devol .contagem { padding: 10px 14px; margin: 0 0 10px; font-size: 14px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+  #t-devol .contagem b { font-size: 24px; margin: 0; }
+  #t-devol .contagem small { display: inline; margin: 0; }
+  .veio4 { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .veio4 .prod { font-size: 14px; padding: 10px 2px; min-height: 46px; }
+  #t-devol .leitor { margin-top: 10px; }
+  #t-devol #btCamera { margin: 10px 0 0; min-height: 50px; }
+  #t-devol .msg { margin: 10px 0 0; font-size: 16px; font-weight: 650; word-break: break-all; }
+  #t-devol .estado-ultimo { margin-top: 8px; padding: 10px 12px; }
+  .linha-ultimo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .linha-ultimo b { word-break: break-all; }
+  #estadoAtual { flex: 0 0 auto; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--ok-fundo); color: #14532d; }
+  #estadoAtual.ruim { background: var(--erro-fundo); color: #7f1d1d; }
+  #t-devol .esperado { margin-top: 8px; padding: 8px 10px; font-size: 13px; }
+  #t-devol .estados { margin-top: 8px; gap: 6px; }
+  #t-devol .estados button { padding: 10px 2px; font-size: 13px; }
+  .mais { margin-top: 18px; border-top: 1px solid var(--linha); }
+  .mais .titulo-lista { margin-top: 16px; }
 </style>
 </head>
 <body>
@@ -243,17 +266,19 @@
     <button class="botao b-sec" onclick="voltar()">Voltar</button>
   </section>
 
-  <!-- Devolução -->
+  <!-- Devolução: tudo o que se usa ao bipar cabe numa tela, sem rolar (Enzo, 2026-11-27) -->
   <section id="t-devol" class="tela">
-    <h2 class="titulo-form">Chegou devolução</h2>
+    <div class="topo-devol">
+      <h2>Chegou devolução</h2>
+      <button class="link-voltar" onclick="sairDevol()">‹ Voltar</button>
+    </div>
     <div class="contagem" id="contagemDevol">Hoje: ...</div>
 
-    <label>Quem está entregando?</label>
-    <div class="veio">
+    <div class="veio veio4">
       <button class="prod sel" data-ent="Correios" onclick="escolherEntregador(this)">Correios</button>
-      <button class="prod" data-ent="Transportadora Shopee" onclick="escolherEntregador(this)">Transp. Shopee</button>
-      <button class="prod" data-ent="Transportadora ML" onclick="escolherEntregador(this)">Transp. Mercado Livre</button>
-      <button class="prod flex" data-ent="Motoboy Flex" onclick="escolherEntregador(this)">Motoboy Flex</button>
+      <button class="prod" data-ent="Transportadora Shopee" onclick="escolherEntregador(this)">Shopee</button>
+      <button class="prod" data-ent="Transportadora ML" onclick="escolherEntregador(this)">M. Livre</button>
+      <button class="prod flex" data-ent="Motoboy Flex" onclick="escolherEntregador(this)">Flex</button>
     </div>
 
     <div id="leitorCamera" class="leitor"></div>
@@ -263,8 +288,10 @@
       <input id="fotoCodigo" type="file" accept="image/*" capture="environment" onchange="lerCodigoDaFoto(this)">
     </div>
 
+    <div id="msgDevol" class="msg"></div>
+
     <div id="estadoUltimo" class="estado-ultimo" style="display:none">
-      <div>Último: <b id="estadoCodigo"></b> · <span id="estadoAtual">Lacrado ok</span></div>
+      <div class="linha-ultimo"><b id="estadoCodigo"></b><span id="estadoAtual">Lacrado ok</span></div>
       <div id="esperadoUltimo" class="esperado"></div>
       <div class="estados">
         <button onclick="marcarEstado('EST-AMASSADO')">Amassado</button>
@@ -276,29 +303,28 @@
       </div>
     </div>
 
-    <div id="msgDevol" class="msg"></div>
+    <div class="mais">
+      <h3 class="titulo-lista">Bipados agora</h3>
+      <div id="listaBips" class="lista"></div>
 
-    <label for="codigo">Ou digite / use o leitor</label>
-    <input id="codigo" class="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
-           onkeydown="if (event.key === 'Enter') { event.preventDefault(); enfileirarDoCampo(); }">
-    <button class="botao b-sec" onclick="enfileirarDoCampo()">Enviar código digitado</button>
+      <label for="codigo">Digitar o código ou usar o leitor</label>
+      <input id="codigo" class="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
+             onkeydown="if (event.key === 'Enter') { event.preventDefault(); enfileirarDoCampo(); }">
+      <button class="botao b-sec" onclick="enfileirarDoCampo()">Enviar código digitado</button>
 
-    <label for="obsDevol">Observação para o próximo pacote (se precisar)</label>
-    <input id="obsDevol" type="text" autocomplete="off">
+      <label for="obsDevol">Observação para o próximo pacote</label>
+      <input id="obsDevol" type="text" autocomplete="off">
 
-    <h3 class="titulo-lista">Bipados agora</h3>
-    <div id="listaBips" class="lista"></div>
+      <button class="botao b-sec" onclick="mostrarSemCodigo()">Pacote sem código</button>
+      <div id="blocoSemCodigo" style="display:none">
+        <label for="fotoSem">Foto do pacote (obrigatória)</label>
+        <input id="fotoSem" type="file" accept="image/*" capture="environment" onchange="lerFotoSem(this)">
+        <img id="fotoSemPrev" class="foto-prev" alt="">
+        <button class="botao b-devol" onclick="salvarSemCodigo()">Salvar pacote sem código</button>
+      </div>
 
-    <button class="botao b-sec" onclick="mostrarSemCodigo()">Pacote sem código</button>
-    <div id="blocoSemCodigo" style="display:none">
-      <label for="fotoSem">Foto do pacote (obrigatória)</label>
-      <input id="fotoSem" type="file" accept="image/*" capture="environment" onchange="lerFotoSem(this)">
-      <img id="fotoSemPrev" class="foto-prev" alt="">
-      <button class="botao b-devol" onclick="salvarSemCodigo()">Salvar pacote sem código</button>
+      <button class="botao b-sec" onclick="desfazerDevol()">Desfazer o último bip</button>
     </div>
-
-    <button class="botao b-sec" onclick="desfazerDevol()">Desfazer o último bip</button>
-    <button class="botao b-sec" onclick="sairDevol()">Voltar</button>
   </section>
 
 </main>
@@ -557,10 +583,11 @@
 
   function mostrarContagem(c) {
     if (!c) return;
+    var curto = { 'Correios': 'Correios', 'Transportadora Shopee': 'Shopee', 'Transportadora ML': 'M. Livre', 'Motoboy Flex': 'Flex' };
     var partes = [];
-    Object.keys(c.porEntregador || {}).forEach(function (k) { partes.push(k.replace('Transportadora ', 'Transp. ') + ' ' + c.porEntregador[k]); });
-    document.getElementById('contagemDevol').innerHTML = 'Hoje: <b>' + c.total + '</b> devoluções' +
-      (partes.length ? '<br><small>' + esc(partes.join(' · ')) + '</small>' : (c.flex ? ', ' + c.flex + ' do Flex' : ''));
+    Object.keys(c.porEntregador || {}).forEach(function (k) { partes.push((curto[k] || k) + ' ' + c.porEntregador[k]); });
+    document.getElementById('contagemDevol').innerHTML = '<span>Hoje</span><b>' + c.total + '</b>' +
+      (partes.length ? '<small>' + esc(partes.join(' · ')) + '</small>' : (c.flex ? '<small>Flex ' + c.flex + '</small>' : ''));
   }
 
   function escolherEntregador(botao) {
@@ -623,12 +650,13 @@
     leitor.start({ facingMode: 'environment' }, {
         fps: 12,
         // área de leitura larga, que serve para código de barras (comprido) e para QR
-        qrbox: function (w, h) { return { width: Math.floor(w * 0.88), height: Math.floor(Math.min(h, w) * 0.55) }; },
-        aspectRatio: 1.333
+        qrbox: function (w, h) { return { width: Math.floor(w * 0.9), height: Math.floor(h * 0.75) }; },
+        aspectRatio: 1.7778
       }, aoLerCodigo, function () {})
       .then(function () {
         devol.leitor = leitor;
         document.getElementById('btCamera').textContent = 'Desligar a câmera';
+        window.scrollTo(0, 0);
         document.getElementById('blocoFotoCodigo').style.display = 'none';
       })
       .catch(function (e) { semCameraAoVivo(String(e)); });
@@ -719,6 +747,7 @@
           bipOk();
           msg('msgDevol', r.msg, true);
           document.getElementById('estadoAtual').textContent = r.estado;
+          document.getElementById('estadoAtual').className = r.estado === 'Lacrado ok' ? '' : 'ruim';
           if (devol.bips.length && devol.bips[0].codigo === r.codigoEstado) { devol.bips[0].estado = r.estado; desenharLista(); }
           mostrarContagem(r.contagem);
         } else {
@@ -733,6 +762,7 @@
           desenharLista();
           document.getElementById('estadoCodigo').textContent = r.codigo;
           document.getElementById('estadoAtual').textContent = 'Lacrado ok';
+          document.getElementById('estadoAtual').className = '';
           document.getElementById('estadoUltimo').style.display = 'block';
           if (d.semCodigo) {
             devol.fotoSem = '';
