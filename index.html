@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1f33">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Prep Center">
-<title>Prep Center · Gudeltec</title>
+<meta name="apple-mobile-web-app-title" content="Gudeltec">
+<title>Gudeltec</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
   // Fora do Google (no site), google.script.run não existe: este pedaço faz o mesmo papel,
@@ -145,6 +145,18 @@
   .lista .item > span:last-child { flex: 0 0 auto; font-size: 12px; font-weight: 650; padding: 4px 9px; border-radius: 999px; background: var(--ok-fundo); color: #14532d; }
   .lista .item > span.est-ruim { background: var(--erro-fundo); color: #7f1d1d; }
   .lista .item.flex { box-shadow: inset 4px 0 0 var(--flex); }
+  #quemTopo { border: 0; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+  .quem .prod { min-height: 64px; font-size: 18px; }
+  .quadrados { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
+  .quadrado { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; background: var(--cartao); border: 1px solid var(--linha);
+              border-radius: 20px; padding: 18px 16px; min-height: 170px; box-shadow: var(--sombra); font: inherit; color: var(--tinta); cursor: pointer; }
+  .quadrado:active { transform: scale(.98); }
+  .quadrado .ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: #fff; margin-bottom: auto; }
+  .quadrado .ic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .quadrado b { font-size: 19px; font-weight: 700; }
+  .quadrado small { font-size: 13px; color: var(--suave); }
+  .q-prep .ic { background: var(--entrada); } .q-devol .ic { background: var(--devol); }
+  .a-conferir .ic { background: #94a3b8; } .acao:disabled { opacity: .55; }
 
   /* tela de devolução compacta: bipar sem rolar */
   .topo-devol { display: flex; justify-content: space-between; align-items: center; margin: -4px 0 8px; }
@@ -182,23 +194,46 @@
 </head>
 <body>
 <header>
-  <div class="marca"><small>Gudeltec</small><h1>Prep Center</h1></div>
-  <span id="quemTopo"></span>
+  <div class="marca"><small>Expedição</small><h1>Gudeltec</h1></div>
+  <button id="quemTopo" onclick="trocarPessoa()"></button>
 </header>
 <main>
 
-  <!-- Entrar -->
+  <!-- Entrar: quem está usando (e o código, se o app tiver) -->
   <section id="t-entrar" class="tela">
-    <h2 class="titulo-form">Entrar</h2>
-    <label for="pin">Código de acesso</label>
-    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <h2 class="titulo-form">Quem está usando?</h2>
+    <div class="veio quem">
+      <button class="prod" data-quem="Bruno" onclick="escolherQuem(this)">Bruno</button>
+      <button class="prod" data-quem="Bete" onclick="escolherQuem(this)">Bete</button>
+    </div>
+    <div id="blocoPin" style="display:none">
+      <label for="pin">Código de acesso</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    </div>
     <button class="botao b-salvar" onclick="entrar()">Entrar</button>
     <div id="msgEntrar" class="msg"></div>
   </section>
 
-  <!-- Início -->
+  <!-- Início: dois quadrados (ideia da Bete, Enzo 2026-11-27) -->
   <section id="t-inicio" class="tela">
     <div id="avisos"><div class="carregando">Carregando...</div></div>
+    <div class="quadrados">
+      <button class="quadrado q-prep" onclick="mostrar('t-prep')">
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M3 21V9l9-6 9 6v12"/><path d="M8 21v-7h8v7"/></svg></span>
+        <b>Prep Center</b>
+        <small>Cafu: entrada e saída</small>
+      </button>
+      <button class="quadrado q-devol" id="btDevol" style="display:none" onclick="abrirMenuDevol()">
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></span>
+        <b>Devoluções</b>
+        <small id="subDevol">Chegada e conferência</small>
+      </button>
+    </div>
+  </section>
+
+  <!-- Prep Center (Cafu) -->
+  <section id="t-prep" class="tela">
+    <div class="topo-devol"><h2>Prep Center</h2><button class="link-voltar" onclick="mostrar('t-inicio')">‹ Início</button></div>
     <button class="acao a-entrada" onclick="abrir('entrada')">
       <span class="ic"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg></span>
       <span class="tx"><b>Chegou mercadoria do Cafu</b><small>Caixas para o estoque dele</small></span>
@@ -209,20 +244,31 @@
       <span class="tx"><b>Peguei da nossa prateleira</b><small>Produto da Gudeltec para o Cafu</small></span>
       <span class="seta">›</span>
     </button>
-    <button class="acao a-servico" onclick="abrir('servico')">
+    <!-- Serviço extra escondido por enquanto (Enzo, 2026-11-27); para voltar, tire o style="display:none" -->
+    <button class="acao a-servico" style="display:none" onclick="abrir('servico')">
       <span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
       <span class="tx"><b>Serviço extra</b><small>Antecipação ou última hora</small></span>
-      <span class="seta">›</span>
-    </button>
-    <button class="acao a-devol" id="btDevol" style="display:none" onclick="abrirDevol()">
-      <span class="ic"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></span>
-      <span class="tx"><b>Chegou devolução</b><small>Bipe a etiqueta de cada pacote</small></span>
       <span class="seta">›</span>
     </button>
     <div id="msgInicio" class="msg"></div>
     <button class="acao a-desfazer" onclick="desfazer()">
       <span class="ic"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></span>
       <span class="tx"><b>Desfazer o último lançamento</b><small>Até 15 minutos depois</small></span>
+      <span class="seta">›</span>
+    </button>
+  </section>
+
+  <!-- Devoluções -->
+  <section id="t-devmenu" class="tela">
+    <div class="topo-devol"><h2>Devoluções</h2><button class="link-voltar" onclick="mostrar('t-inicio')">‹ Início</button></div>
+    <button class="acao a-devol" onclick="abrirDevol()">
+      <span class="ic"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></span>
+      <span class="tx"><b>Chegou devolução</b><small>Bipe a etiqueta de cada pacote</small></span>
+      <span class="seta">›</span>
+    </button>
+    <button class="acao a-conferir" disabled onclick="">
+      <span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></span>
+      <span class="tx"><b>Conferir e gravar</b><small>Em breve: bipar de novo, ver o pedido e gravar o vídeo</small></span>
       <span class="seta">›</span>
     </button>
   </section>
@@ -294,7 +340,7 @@
     <div id="leitorCamera" class="leitor"></div>
     <button class="botao b-devol" id="btCamera" onclick="ligarCamera()">Ligar a câmera e bipar</button>
     <div id="blocoFotoCodigo" class="linha-extra">
-      <label class="botao b-sec b-mini" for="fotoCodigo" onclick="desligarCamera()">Código difícil? Tirar foto</label>
+      <label class="botao b-sec b-mini" for="fotoCodigo" onclick="desligarCamera()">Não leu? Foto da etiqueta</label>
       <button class="botao b-sec b-mini" id="btLanterna" style="display:none" onclick="alternarLanterna()">Lanterna</button>
       <input id="fotoCodigo" type="file" accept="image/*" capture="environment" onchange="lerCodigoDaFoto(this)" style="display:none">
     </div>
@@ -327,7 +373,7 @@
       <label for="obsDevol">Observação para o próximo pacote</label>
       <input id="obsDevol" type="text" autocomplete="off">
 
-      <button class="botao b-sec" onclick="mostrarSemCodigo()">Pacote sem código</button>
+      <button class="botao b-sec" onclick="mostrarSemCodigo()">Pacote sem etiqueta (foto do pacote)</button>
       <div id="blocoSemCodigo" style="display:none">
         <label for="fotoSem">Foto do pacote (obrigatória)</label>
         <input id="fotoSem" type="file" accept="image/*" capture="environment" onchange="lerFotoSem(this)">
@@ -358,29 +404,43 @@
 
   function erroTexto(e) { return (e && e.message) ? e.message : String(e); }
 
-  /* ---- entrar ---- */
+  /* ---- entrar: Bruno ou Bete (Enzo, 2026-11-27) ---- */
+  var quemEscolhido = '';
+  function escolherQuem(botao) {
+    quemEscolhido = botao.getAttribute('data-quem');
+    document.querySelectorAll('[data-quem]').forEach(function (b) { b.classList.remove('sel'); });
+    botao.classList.add('sel');
+  }
   function entrar() {
-    var quem = 'Bruno';
-    var pin = document.getElementById('pin').value.trim();
+    if (!quemEscolhido) return msg('msgEntrar', 'Toque no seu nome.');
+    var pin = document.getElementById('pin').value.trim() || estado.pin || '';
     msg('msgEntrar', 'Entrando...', true);
     google.script.run
       .withSuccessHandler(function () {
-        estado.pin = pin; estado.quem = quem;
+        estado.pin = pin; estado.quem = quemEscolhido;
         localStorage.setItem('pc_pin', pin);
-        localStorage.setItem('pc_quem', quem);
+        localStorage.setItem('pc_quem', quemEscolhido);
         iniciar();
       })
-      .withFailureHandler(function (e) { msg('msgEntrar', erroTexto(e)); })
+      .withFailureHandler(function (e) {
+        if (erroTexto(e).indexOf('Código') === 0) document.getElementById('blocoPin').style.display = 'block';
+        msg('msgEntrar', erroTexto(e));
+      })
       .entrar(pin);
   }
-
+  function telaEntrar(pedirPin) {
+    quemEscolhido = '';
+    document.querySelectorAll('[data-quem]').forEach(function (b) { b.classList.remove('sel'); });
+    document.getElementById('blocoPin').style.display = pedirPin ? 'block' : 'none';
+    document.getElementById('quemTopo').textContent = '';
+    mostrar('t-entrar');
+  }
+  function trocarPessoa() { localStorage.removeItem('pc_quem'); estado.quem = ''; telaEntrar(false); }
   function sair() {
     localStorage.removeItem('pc_pin');
-    localStorage.removeItem('pc_quem');
-    estado.pin = ''; estado.quem = '';
-    document.getElementById('quemTopo').textContent = '';
+    estado.pin = '';
     document.getElementById('pin').value = '';
-    mostrar('t-entrar');
+    telaEntrar(true);
   }
 
   /* ---- início ---- */
@@ -393,14 +453,16 @@
       .withSuccessHandler(function (r) {
         estado.produtos = r.produtos;
         document.getElementById('btDevol').style.display = r.devolAtivo ? 'flex' : 'none';
+        if (r.devolAtivo) google.script.run.withSuccessHandler(function (c) {
+          if (c) document.getElementById('subDevol').textContent = 'Hoje: ' + c.total + ' chegaram';
+        }).contagemDevolucoes(estado.pin);
         var html = '';
         r.avisos.forEach(function (a) { html += '<div class="aviso ' + a.tipo + '">' + esc(a.texto) + '</div>'; });
         document.getElementById('avisos').innerHTML = html;
       })
       .withFailureHandler(function (e) {
-        document.getElementById('avisos').innerHTML = '';
-        msg('msgInicio', erroTexto(e));
-        if (erroTexto(e).indexOf('Código') === 0) sair();
+        if (erroTexto(e).indexOf('Código') === 0) return sair();
+        document.getElementById('avisos').innerHTML = '<div class="aviso alerta">' + esc(erroTexto(e)) + '</div>';
       })
       .carregar(estado.pin);
   }
@@ -510,7 +572,9 @@
 
   // Reduz a foto para no máximo 1280 px antes de enviar (menos dados no celular).
   function comprimirFoto(input, pronto) {
-    var arq = input.files && input.files[0];
+    comprimirArquivo(input.files && input.files[0], pronto);
+  }
+  function comprimirArquivo(arq, pronto) {
     if (!arq) return;
     var leitor = new FileReader();
     leitor.onload = function (ev) {
@@ -552,7 +616,7 @@
     google.script.run
       .withSuccessHandler(function (r) {
         bt.disabled = false; bt.textContent = 'Salvar';
-        iniciar();
+        iniciar(); mostrar('t-prep');
         msg('msgInicio', 'Salvo: ' + r.resumo, true);
       })
       .withFailureHandler(function (e) {
@@ -562,12 +626,13 @@
       .salvar(estado.pin, dados);
   }
 
-  function voltar() { mostrar('t-inicio'); }
+  function voltar() { mostrar('t-prep'); }
+  function abrirMenuDevol() { mostrar('t-devmenu'); }
 
   function desfazer() {
     if (!confirm('Desfazer o seu último lançamento?')) return;
     google.script.run
-      .withSuccessHandler(function (t) { iniciar(); msg('msgInicio', t, true); })
+      .withSuccessHandler(function (t) { iniciar(); mostrar('t-prep'); msg('msgInicio', t, true); })
       .withFailureHandler(function (e) { msg('msgInicio', erroTexto(e)); })
       .desfazerUltimo(estado.pin, estado.quem);
   }
@@ -591,7 +656,7 @@
       .contagemDevolucoes(estado.pin);
   }
 
-  function sairDevol() { desligarCamera(); voltar(); }
+  function sairDevol() { desligarCamera(); mostrar('t-devmenu'); }
 
   function mostrarContagem(c) {
     if (!c) return;
@@ -717,16 +782,28 @@
       .catch(function () { lanternaLigada = false; });
   }
 
+  // Câmera não leu (código rasurado): o Bruno tira a foto da ETIQUETA (não do pacote).
+  // O app tenta ler o código na foto; se não der, grava sozinho como SEM CÓDIGO com essa foto,
+  // e o chat de Devoluções lê o BR na foto depois. Ninguém digita nada (Enzo, 2026-11-27).
   function lerCodigoDaFoto(input) {
     prepararSom();
     var arq = input.files && input.files[0];
+    input.value = '';
     if (!arq) return;
-    if (typeof Html5Qrcode === 'undefined') return msg('msgDevol', 'O leitor não carregou. Digite o código.');
     msg('msgDevol', 'Lendo a foto...', true);
-    var tmp = new Html5Qrcode('leitorFoto', configLeitor());
-    tmp.scanFile(arq, false)
-      .then(function (texto) { input.value = ''; aoLerCodigo(texto); })
-      .catch(function () { input.value = ''; bipErro(); msg('msgDevol', 'Não consegui ler essa foto. Tente de novo, mais perto e com luz; se não der, digite o código ou use "Pacote sem código".'); });
+    var gravarSemCodigo = function () {
+      comprimirArquivo(arq, function (url) {
+        if (devol.ocupado) return msg('msgDevol', 'Espere gravar o último bip e tire a foto de novo.');
+        devol.ocupado = true;
+        var obs = document.getElementById('obsDevol').value;
+        document.getElementById('obsDevol').value = '';
+        enviarBip({ quem: estado.quem, semCodigo: true, foto: url, entregador: devol.entregador, obs: ('Foto da etiqueta. ' + obs).trim() });
+      });
+    };
+    if (typeof Html5Qrcode === 'undefined') return gravarSemCodigo();
+    new Html5Qrcode('leitorFoto', configLeitor()).scanFile(arq, false)
+      .then(function (texto) { aoLerCodigo(texto); })
+      .catch(gravarSemCodigo);
   }
 
   function aoLerCodigo(texto) {
@@ -791,7 +868,7 @@
           mostrarContagem(r.contagem);
         } else {
           bipOk();
-          msg('msgDevol', r.msg, true);
+          msg('msgDevol', d.semCodigo ? 'Gravado com a foto da etiqueta (o código é lido depois).' : r.msg, true);
           mostrarContagem(r.contagem);
           devol.bips.unshift({ codigo: r.codigo, hora: r.hora, entregador: r.entregador, estado: 'Lacrado ok', esperado: r.esperado || '' });
           var espEl = document.getElementById('esperadoUltimo');
@@ -871,10 +948,12 @@
 
   /* ---- começo ---- */
   (function () {
-    // Entra direto. Se o app tiver código (APP_PIN) e o celular não souber, o servidor recusa e aparece a tela do código.
+    // O celular lembra quem é (Bruno ou Bete) e o código. Se o app tiver código (APP_PIN) e o celular não souber,
+    // o servidor recusa e aparece a tela de entrada pedindo o código.
     estado.pin = localStorage.getItem('pc_pin') || '';
-    estado.quem = 'Bruno';
-    iniciar();
+    var q = localStorage.getItem('pc_quem');
+    if (q === 'Bruno' || q === 'Bete') { estado.quem = q; iniciar(); }
+    else telaEntrar(false);
   })();
 </script>
 </body>
