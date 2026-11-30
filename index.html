@@ -240,9 +240,9 @@
       <span class="tx"><b>Chegou mercadoria do Cafu</b><small>Caixas para o estoque dele</small></span>
       <span class="seta">›</span>
     </button>
-    <button class="acao a-retirada" onclick="abrir('retirada')">
+    <button class="acao a-retirada" onclick="abrir('embalei')">
       <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M17 15l3 3-3 3"/></svg></span>
-      <span class="tx"><b>Peguei da nossa prateleira</b><small>Produto da Gudeltec para o Cafu</small></span>
+      <span class="tx"><b>Embalei do Cafu</b><small>No fim da leva: quanto saiu de cada estoque</small></span>
       <span class="seta">›</span>
     </button>
     <!-- Serviço extra escondido por enquanto (Enzo, 2026-11-27); para voltar, tire o style="display:none" -->
@@ -297,6 +297,14 @@
         <div><label for="soltas">Soltas</label><input id="soltas" type="number" inputmode="numeric" min="0" oninput="calcTotal()"></div>
       </div>
       <div class="total">Total: <b id="totalEntrada">0</b> unidades</div>
+    </div>
+
+    <div id="blocoEmbalei" style="display:none">
+      <div class="veio">
+        <div><label for="qtdCafu">Do estoque do Cafu</label><input id="qtdCafu" type="number" inputmode="numeric" min="0" oninput="calcEmbalei()"></div>
+        <div><label for="qtdEnzo">Do estoque do Enzo</label><input id="qtdEnzo" type="number" inputmode="numeric" min="0" oninput="calcEmbalei()"></div>
+      </div>
+      <div class="total">Total embalado: <b id="totalEmbalei">0</b> unidades</div>
     </div>
 
     <div id="blocoQtd">
@@ -480,13 +488,15 @@
   var TEXTOS = {
     entrada: { titulo: 'Chegou mercadoria do Cafu', ajuda: 'Conte as caixas. Foto das caixas é obrigatória.', foto: 'Foto das caixas (obrigatória)' },
     retirada: { titulo: 'Peguei da nossa prateleira para o Cafu', ajuda: 'Lance só o que você realmente pegou da prateleira da Gudeltec.', foto: '' },
+    embalei: { titulo: 'Embalei do Cafu', ajuda: 'Um lançamento por produto, no fim da leva do Cafu. Conte a pilha: quantos saíram do estoque dele e quantos do estoque do Enzo.', foto: 'Foto da pilha (opcional)' },
     servico: { titulo: 'Serviço extra', ajuda: 'Antecipação: ele pediu para embalar antes. Última hora: chegou sem avisar e precisou da Michele.', foto: 'Foto (opcional)' }
   };
 
   function abrir(tipo) {
     estado.tipo = tipo; estado.produto = null; estado.servico = ''; estado.foto = '';
     msg('msgForm', '');
-    ['qtd', 'caixas', 'porCaixa', 'soltas', 'combinado', 'obs'].forEach(function (id) { document.getElementById(id).value = ''; });
+    document.getElementById('totalEmbalei').textContent = '0';
+    ['qtd', 'qtdCafu', 'qtdEnzo', 'caixas', 'porCaixa', 'soltas', 'combinado', 'obs'].forEach(function (id) { document.getElementById(id).value = ''; });
     document.getElementById('foto').value = '';
     document.getElementById('fotoPrev').style.display = 'none';
     document.getElementById('totalEntrada').textContent = '0';
@@ -496,7 +506,8 @@
     document.getElementById('formTitulo').textContent = t.titulo;
     document.getElementById('formAjuda').textContent = t.ajuda;
     document.getElementById('blocoEntrada').style.display = tipo === 'entrada' ? 'block' : 'none';
-    document.getElementById('blocoQtd').style.display = tipo === 'entrada' ? 'none' : 'block';
+    document.getElementById('blocoQtd').style.display = (tipo === 'entrada' || tipo === 'embalei') ? 'none' : 'block';
+    document.getElementById('blocoEmbalei').style.display = tipo === 'embalei' ? 'block' : 'none';
     document.getElementById('blocoServico').style.display = tipo === 'servico' ? 'block' : 'none';
     document.getElementById('blocoCombinado').style.display = tipo === 'servico' ? 'block' : 'none';
     document.getElementById('blocoFoto').style.display = t.foto ? 'block' : 'none';
@@ -538,7 +549,7 @@
 
   function botaoProduto(p, i, texto) {
     var b = document.createElement('button');
-    b.className = 'prod' + (estado.tipo === 'retirada' && p.bloqueado ? ' bloq' : '');
+    b.className = 'prod' + ((estado.tipo === 'retirada' || estado.tipo === 'embalei') && p.bloqueado ? ' bloq' : '');
     b.textContent = texto;
     b.onclick = function () { escolherProduto(i, b); };
     return b;
@@ -561,6 +572,12 @@
   }
 
   function num(id) { var v = parseInt(document.getElementById(id).value, 10); return isNaN(v) ? 0 : v; }
+
+  function calcEmbalei() {
+    var t = num('qtdCafu') + num('qtdEnzo');
+    document.getElementById('totalEmbalei').textContent = t;
+    return t;
+  }
 
   function calcTotal() {
     var t = num('caixas') * num('porCaixa') + num('soltas');
@@ -607,6 +624,12 @@
       if (!estado.foto) return msg('msgForm', 'Tire a foto das caixas.');
       dados.caixas = num('caixas'); dados.porCaixa = num('porCaixa'); dados.soltas = num('soltas');
       dados.qtd = calcTotal();
+      dados.foto = estado.foto;
+    } else if (estado.tipo === 'embalei') {
+      dados.qtdCafu = num('qtdCafu'); dados.qtdEnzo = num('qtdEnzo');
+      dados.qtd = calcEmbalei();
+      if (dados.qtd <= 0) return msg('msgForm', 'Digite quantos saíram do estoque do Cafu e/ou do estoque do Enzo.');
+      if (dados.qtdEnzo > 0 && estado.produto.bloqueado && !confirm(estado.produto.nome + ' está BLOQUEADO para o Cafu. Lançar mesmo assim do estoque do Enzo?')) return;
       dados.foto = estado.foto;
     } else {
       dados.qtd = num('qtd');
