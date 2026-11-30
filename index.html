@@ -205,6 +205,7 @@
     <div class="veio quem">
       <button class="prod" data-quem="Bruno" onclick="escolherQuem(this)">Bruno</button>
       <button class="prod" data-quem="Bete" onclick="escolherQuem(this)">Bete</button>
+      <button class="prod" data-quem="Michelle" onclick="escolherQuem(this)">Michelle</button>
     </div>
     <div id="blocoPin" style="display:none">
       <label for="pin">Código de acesso</label>
@@ -958,7 +959,7 @@
     // o servidor recusa e aparece a tela de entrada pedindo o código.
     estado.pin = localStorage.getItem('pc_pin') || '';
     var q = localStorage.getItem('pc_quem');
-    if (q === 'Bruno' || q === 'Bete') { estado.quem = q; iniciar(); }
+    if (['Bruno', 'Bete', 'Michelle'].indexOf(q) >= 0) { estado.quem = q; iniciar(); }
     else telaEntrar(false);
   })();
 </script>
