@@ -158,6 +158,24 @@
   .q-prep .ic { background: var(--entrada); } .q-devol .ic { background: var(--devol); }
   .a-conferir .ic { background: #94a3b8; } .acao:disabled { opacity: .55; }
   .a-saicafu .ic { background: #2563eb; }
+  .a-dia { margin-top: 12px; } .a-dia .ic { background: #0f1f33; }
+  .nav-dia { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 8px; margin: 4px 0 14px; }
+  .nav-dia button { height: 46px; border-radius: 12px; border: 1px solid var(--linha); background: #fff; font-size: 24px; font-weight: 700; color: var(--tinta); }
+  .nav-dia button:disabled { opacity: .35; }
+  .nav-dia b { text-align: center; font-size: 17px; }
+  .bloco-dia { background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); padding: 14px; margin-bottom: 14px; box-shadow: var(--sombra); }
+  .bloco-dia h3 { margin: 0 0 10px; font-size: 16px; }
+  .bloco-dia h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); }
+  .tab-dia { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .tab-dia th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--suave); font-weight: 650; padding: 4px 0; }
+  .tab-dia td { padding: 7px 0; border-top: 1px solid var(--linha); }
+  .tab-dia td.n, .tab-dia th.n { text-align: right; }
+  .tab-dia tr.tot td { font-weight: 700; }
+  .grandes { display: flex; gap: 10px; flex-wrap: wrap; }
+  .grandes div { flex: 1; min-width: 90px; background: #f3f5f8; border-radius: 12px; padding: 10px; }
+  .grandes b { display: block; font-size: 24px; }
+  .grandes small { color: var(--suave); font-size: 12px; }
+  .vazio-dia { color: var(--suave); font-size: 14px; }
   .lista-lote { background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden; }
   .lista-lote .vazio { padding: 14px; color: var(--suave); font-size: 14px; }
   .item-lote { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--linha); }
@@ -241,6 +259,11 @@
         <small id="subDevol">Chegada e conferência</small>
       </button>
     </div>
+    <button class="acao a-dia" onclick="abrirDia()">
+      <span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+      <span class="tx"><b>Controle do dia</b><small>O que saiu, o que chegou e as devoluções</small></span>
+      <span class="seta">›</span>
+    </button>
   </section>
 
   <!-- Prep Center (Cafu) -->
@@ -345,6 +368,17 @@
     <div id="msgForm" class="msg"></div>
     <button class="botao b-salvar" id="btSalvar" onclick="salvar()">Salvar</button>
     <button class="botao b-sec" onclick="voltar()">Voltar</button>
+  </section>
+
+  <!-- Controle do dia (Enzo, 2026-11-30) -->
+  <section id="t-dia" class="tela">
+    <div class="topo-devol"><h2>Controle do dia</h2><button class="link-voltar" onclick="mostrar('t-inicio')">‹ Início</button></div>
+    <div class="nav-dia">
+      <button onclick="mudarDia(-1)">‹</button>
+      <b id="diaTitulo">Hoje</b>
+      <button id="btDiaFrente" onclick="mudarDia(1)">›</button>
+    </div>
+    <div id="diaConteudo"><div class="carregando">Carregando...</div></div>
   </section>
 
   <!-- Leva: vários produtos de uma vez, de um estoque só (Enzo, 2026-11-30) -->
@@ -700,6 +734,76 @@
       .withSuccessHandler(function (t) { iniciar(); mostrar('t-prep'); msg('msgInicio', t, true); })
       .withFailureHandler(function (e) { msg('msgInicio', erroTexto(e)); })
       .desfazerUltimo(estado.pin, estado.quem);
+  }
+
+  /* ---- controle do dia (Enzo, 2026-11-30) ---- */
+  var diaAtual = 0; // 0 = hoje, -1 = ontem...
+  function isoDoDia(desloc) {
+    var d = new Date(); d.setDate(d.getDate() + desloc);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function tituloDoDia(desloc) {
+    if (desloc === 0) return 'Hoje';
+    if (desloc === -1) return 'Ontem';
+    var d = new Date(); d.setDate(d.getDate() + desloc);
+    var dias = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+    return dias[d.getDay()] + ', ' + d.getDate() + '/' + (d.getMonth() + 1);
+  }
+  function abrirDia() { diaAtual = 0; mostrar('t-dia'); carregarDia(); }
+  function mudarDia(d) { if (diaAtual + d > 0) return; diaAtual += d; carregarDia(); }
+  function carregarDia() {
+    document.getElementById('diaTitulo').textContent = tituloDoDia(diaAtual);
+    document.getElementById('btDiaFrente').disabled = diaAtual >= 0;
+    document.getElementById('diaConteudo').innerHTML = '<div class="carregando">Carregando...</div>';
+    google.script.run
+      .withSuccessHandler(desenharDia)
+      .withFailureHandler(function (e) { document.getElementById('diaConteudo').innerHTML = '<div class="aviso alerta">' + esc(erroTexto(e)) + '</div>'; })
+      .resumoDia(estado.pin, isoDoDia(diaAtual));
+  }
+  function desenharDia(r) {
+    var h = '';
+    // Prep Center
+    var prods = Object.keys(r.porProduto).sort();
+    var totC = 0, totE = 0;
+    prods.forEach(function (p) { totC += r.porProduto[p].cafu; totE += r.porProduto[p].enzo; });
+    h += '<div class="bloco-dia"><h3>Prep Center (Cafu)</h3>';
+    h += '<div class="grandes"><div><b>' + (totC + totE) + '</b><small>unidades saíram</small></div><div><b>' + totC + '</b><small>do estoque do Cafu</small></div><div><b>' + totE + '</b><small>do estoque do Enzo</small></div></div>';
+    if (prods.length) {
+      h += '<h4>Por produto</h4><table class="tab-dia"><tr><th>Produto</th><th class="n">Cafu</th><th class="n">Enzo</th><th class="n">Total</th></tr>';
+      prods.forEach(function (p) { var t = r.porProduto[p]; h += '<tr><td>' + esc(p) + '</td><td class="n">' + t.cafu + '</td><td class="n">' + t.enzo + '</td><td class="n">' + (t.cafu + t.enzo) + '</td></tr>'; });
+      h += '<tr class="tot"><td>Total</td><td class="n">' + totC + '</td><td class="n">' + totE + '</td><td class="n">' + (totC + totE) + '</td></tr></table>';
+      h += '<h4>Lançamentos</h4><table class="tab-dia">';
+      r.saidas.forEach(function (s) {
+        var de = s.cafu && s.enzo ? 'Cafu ' + s.cafu + ' / Enzo ' + s.enzo : (s.cafu ? 'Cafu' : 'Enzo');
+        h += '<tr><td>' + esc(s.hora) + ' · ' + esc(s.produto) + '<br><small style="color:var(--suave)">' + esc(de + ' · ' + s.quem) + '</small></td><td class="n">' + (s.cafu + s.enzo) + '</td></tr>';
+      });
+      h += '</table>';
+    } else h += '<p class="vazio-dia">Nada saiu neste dia.</p>';
+    h += '<h4>Chegou para o Cafu</h4>';
+    if (r.entradas.length) {
+      h += '<table class="tab-dia">';
+      r.entradas.forEach(function (e) { h += '<tr><td>' + esc(e.hora) + ' · ' + esc(e.produto) + (e.obs ? '<br><small style="color:var(--suave)">' + esc(e.obs) + '</small>' : '') + '</td><td class="n">' + e.qtd + '</td></tr>'; });
+      h += '</table>';
+    } else h += '<p class="vazio-dia">Nada chegou neste dia.</p>';
+    h += '</div>';
+    // Devoluções
+    if (r.devolAtivo) {
+      var curto = { 'Correios': 'Correios', 'Transportadora Shopee': 'Shopee', 'Transportadora ML': 'M. Livre', 'Motoboy Flex': 'Flex', 'Correios/transportadora': 'Correios/transp.' };
+      h += '<div class="bloco-dia"><h3>Devoluções</h3>';
+      h += '<div class="grandes"><div><b>' + r.devolucoes.length + '</b><small>pacotes bipados</small></div>';
+      Object.keys(r.devolPorEntregador).forEach(function (k) { h += '<div><b>' + r.devolPorEntregador[k] + '</b><small>' + esc(curto[k] || k) + '</small></div>'; });
+      h += '</div>';
+      if (r.devolucoes.length) {
+        h += '<h4>Pacotes</h4><table class="tab-dia">';
+        r.devolucoes.forEach(function (d) {
+          h += '<tr><td><span style="font-family:ui-monospace,Menlo,monospace">' + esc(d.codigo) + '</span><br><small style="color:var(--suave)">' + esc(d.hora + ' · ' + (curto[d.entregador] || d.entregador) + ' · ' + d.quem) + '</small></td><td class="n">' + esc(d.estado) + '</td></tr>';
+        });
+        h += '</table>';
+      } else h += '<p class="vazio-dia">Nenhuma devolução bipada neste dia.</p>';
+      h += '</div>';
+    }
+    document.getElementById('diaConteudo').innerHTML = h;
   }
 
   /* ---- leva: vários produtos de uma vez (Enzo, 2026-11-30) ---- */
