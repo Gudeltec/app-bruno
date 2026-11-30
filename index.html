@@ -413,7 +413,9 @@
   }
   function entrar() {
     if (!quemEscolhido) return msg('msgEntrar', 'Toque no seu nome.');
-    var pin = document.getElementById('pin').value.trim() || estado.pin || '';
+    // Código por pessoa: o app manda "Nome:código" (Enzo, 2026-11-30)
+    var digitado = document.getElementById('pin').value.trim();
+    var pin = digitado ? quemEscolhido + ':' + digitado : (estado.pin || '');
     msg('msgEntrar', 'Entrando...', true);
     google.script.run
       .withSuccessHandler(function () {
@@ -435,7 +437,11 @@
     document.getElementById('quemTopo').textContent = '';
     mostrar('t-entrar');
   }
-  function trocarPessoa() { localStorage.removeItem('pc_quem'); estado.quem = ''; telaEntrar(false); }
+  function trocarPessoa() {
+    localStorage.removeItem('pc_quem'); localStorage.removeItem('pc_pin');
+    estado.quem = ''; estado.pin = ''; document.getElementById('pin').value = '';
+    telaEntrar(false);
+  }
   function sair() {
     localStorage.removeItem('pc_pin');
     estado.pin = '';
